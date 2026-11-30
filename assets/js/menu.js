@@ -174,10 +174,11 @@ window.TFC_MENU = [
       {
         title: { es: 'Burritos y quesadillas', en: 'Burritos & quesadillas' },
         items: [
-          { id: 'bu-burrito', name: 'Burrito', desc: { es: 'Carne, cerdo o pollo', en: 'Beef, pork or chicken' }, price: 12, orderable: true,
-            options: [{ key: 'proteina', label: { es: 'Proteína', en: 'Protein' }, choices: ['Carne', 'Cerdo', 'Pollo'] }] },
-          { id: 'qs-quesadilla', name: 'Quesadilla', desc: { es: 'Carne, cerdo o pollo', en: 'Beef, pork or chicken' }, price: 12, orderable: true,
-            options: [{ key: 'proteina', label: { es: 'Proteína', en: 'Protein' }, choices: ['Carne', 'Cerdo', 'Pollo'] }] },
+          // Owner, 2026-11-30: Carnitas (not Cerdo) here too. Both stay hidden by their whole-item «No» rows in «Precios».
+          { id: 'bu-burrito', name: 'Burrito', desc: { es: 'Carne, carnitas o pollo', en: 'Beef, carnitas or chicken' }, price: 12, orderable: true,
+            options: [{ key: 'proteina', label: { es: 'Proteína', en: 'Protein' }, choices: ['Carne', 'Carnitas', 'Pollo'] }] },
+          { id: 'qs-quesadilla', name: 'Quesadilla', desc: { es: 'Carne, carnitas o pollo', en: 'Beef, carnitas or chicken' }, price: 12, orderable: true,
+            options: [{ key: 'proteina', label: { es: 'Proteína', en: 'Protein' }, choices: ['Carne', 'Carnitas', 'Pollo'] }] },
         ],
       },
       {
@@ -195,9 +196,11 @@ window.TFC_MENU = [
             { es: 'Guacamole', en: 'Guacamole' },
             { es: 'Sour cream', en: 'Sour cream' },
           ]),
-          { id: 'lp-potato', name: 'Loaded Potato', desc: { es: 'Carne, cerdo o pollo', en: 'Beef, pork or chicken' }, orderable: true,
-            options: [{ key: 'proteina', label: { es: 'Proteína', en: 'Protein' }, choices: ['Carne', 'Cerdo', 'Pollo'] }],
-            priceBy: 'proteina', prices: { 'Carne': 11, 'Cerdo': 10, 'Pollo': 10 } },
+          // Owner, 2026-11-30: Carnitas (not Cerdo), same price as the old Cerdo (base 10). The sheet's «lp-potato / Cerdo» row still
+          // applies to Carnitas (prices.js OPT_ALIAS), so its «No» keeps the potato hidden; renaming that Opción to «Carnitas» is optional.
+          { id: 'lp-potato', name: 'Loaded Potato', desc: { es: 'Carne, carnitas o pollo', en: 'Beef, carnitas or chicken' }, orderable: true,
+            options: [{ key: 'proteina', label: { es: 'Proteína', en: 'Protein' }, choices: ['Carne', 'Carnitas', 'Pollo'] }],
+            priceBy: 'proteina', prices: { 'Carne': 11, 'Carnitas': 10, 'Pollo': 10 } },
           { id: 'mb-burger', name: 'Mex Burger', price: 12, orderable: true },
         ],
       },

@@ -147,13 +147,31 @@
     reset();
     try { return applyEntries(entries); } finally { syncChoices(); }
   }
+  // Owner, 2026-11-30: Carnitas replaced Cerdo on every Mexican dish. A sheet row whose Opción still says «Cerdo» applies to «Carnitas»
+  // when the dish has Carnitas and no Cerdo, so the old rows keep pricing and hiding the same choice (the loaded potato's «Cerdo / No»
+  // row keeps its Carnitas hidden instead of letting the dish reappear with Carnitas only). A row that says «Carnitas» works as well
+  // and, wherever it is in the sheet, beats an old «Cerdo» row of the same dish (that one is then ignored with a console warning).
+  const OPT_ALIAS = { cerdo: 'carnitas' };
+  function aliasOpt(d, code, opt, named) {
+    const keys = Object.keys(d.prices || {});
+    if (!opt || keys.some((x) => norm(x) === norm(opt))) return opt;
+    const to = OPT_ALIAS[norm(opt)];
+    const key = to && keys.find((x) => norm(x) === to);
+    return key && !named.has(code + '|' + norm(key)) ? key : opt;
+  }
   function applyEntries(entries) {
     let n = 0;
+    const named = new Set(); // "code|option" written exactly (not through OPT_ALIAS) somewhere in the sheet
+    (entries || []).forEach((e) => {
+      const d = has(items, e.code) ? items[e.code] : null;
+      if (d && e.opt && Object.keys(d.prices || {}).some((x) => norm(x) === norm(e.opt))) named.add(e.code + '|' + norm(e.opt));
+    });
     const seen = Object.create(null); // "code|option" → first line: a repeated row never overrides the first one
     (entries || []).forEach((e) => {
       if (!has(items, e.code)) { warn(`fila ${e.line}: el Código «${e.code}» no existe en menu.js; se ignora`); return; }
       const d = items[e.code], it = d.it, label = nameOf(it);
-      const k = e.code + '|' + norm(e.opt);
+      const opt = it.priceBy ? aliasOpt(d, e.code, e.opt, named) : e.opt;
+      const k = e.code + '|' + norm(opt);
       if (seen[k]) { warn(`fila ${e.line}: Código «${e.code}»${e.opt ? ' / ' + e.opt : ''} repetido (ya está en la fila ${seen[k]}); se usa la primera fila. Copiar una fila no crea un plato nuevo`); return; }
       seen[k] = e.line;
       if (e.name && norm(e.name) !== norm(label)) warn(`fila ${e.line}: el Plato «${e.name}» no coincide con el Código «${e.code}» (${label}); la fila se aplica a ${label}. Un plato nuevo se añade en menu.js`);
@@ -165,12 +183,12 @@
       if (Number.isNaN(avail)) warn(`fila ${e.line}: no entiendo Disponible «${e.avail}»; el plato se muestra (escribe No o Sí)`);
       if (it.priceBy) {
         const keys = Object.keys(d.prices || {});
-        if (!e.opt) { // whole-item row for a per-option item: availability applies to all options, the price cannot
+        if (!opt) { // whole-item row for a per-option item: availability applies to all options, the price cannot
           if (hasPrice) warn(`fila ${e.line}: «${label}» tiene precio por opción; escribe la Opción (${keys.join(' / ')})`);
           if (hide) { it.available = false; n++; }
           return;
         }
-        const key = keys.find((x) => norm(x) === norm(e.opt));
+        const key = keys.find((x) => norm(x) === norm(opt));
         if (!key) { warn(`fila ${e.line}: la opción «${e.opt}» no existe para «${label}» (${keys.join(' / ')}); se ignora`); return; }
         if (hasPrice) { it.prices[key] = price; n++; }
         if (hide) {

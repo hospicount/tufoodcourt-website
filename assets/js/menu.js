@@ -129,7 +129,7 @@ window.TFC_MENU = [
           { id: 'pz-pepperoni', name: 'Pepperoni', prices: { '10"': 10, '16"': 20 } },
           { id: 'pz-veggies', name: 'Veggies', desc: { es: 'Vegetales rostizados', en: 'Roasted vegetables' }, prices: { '10"': 12, '16"': 24 } },
           { id: 'pz-carbonara', name: 'Carbonara', desc: { es: 'Bacon y cebolla, salsa blanca', en: 'Bacon and onion, white sauce' }, prices: { '10"': 12, '16"': 24 } },
-          { id: 'pz-meat', name: 'Meat Lover', prices: { '10"': 14, '16"': 28 } },
+          { id: 'pz-meat', name: 'Meat Lover', prices: { '10"': 13, '16"': 26 } }, // owner, 2026-11-30: lower prices (was 14 / 28) → $13.99 / $26.99
         ].map((p) => ({
           ...p,
           orderable: true,
@@ -185,12 +185,13 @@ window.TFC_MENU = [
         title: { es: 'Nachos, papas y burger', en: 'Nachos, potatoes & burger' },
         items: [
           // Owner, 2026-11-24: «All proteins are available. Includes Melted Cheese, Pico de Gallo, Guacamole, Sour Cream» → Carne, Pollo and
-          // Carnitas (owner's pick; the old «Cerdo» choice is gone, Carnitas is the pork) at $12.99 (base 12). «Regular» (no protein, $8.99)
-          // stays hidden by its «No» row in the «Precios» tab. The key stays 'estilo' so carts saved before keep their choice.
+          // Carnitas (owner's pick; the old «Cerdo» choice is gone, Carnitas is the pork). Owner, 2026-11-30: lower prices, $10.99 (base 10;
+          // was 12 = $12.99). «Regular» (no protein, $8.99, unchanged) stays hidden by its «No» row in the «Precios» tab. The key stays
+          // 'estilo' so carts saved before keep their choice.
           withIncludes({ id: 'na-nachos', name: 'Nachos', orderable: true,
             desc: { es: 'Incluye queso derretido, pico de gallo, guacamole y sour cream.', en: 'Includes melted cheese, pico de gallo, guacamole and sour cream.' },
             options: [{ key: 'estilo', label: { es: 'Proteína', en: 'Protein' }, choices: ['Regular', 'Carne', 'Pollo', 'Carnitas'] }],
-            priceBy: 'estilo', prices: { 'Regular': 8, 'Carne': 12, 'Pollo': 12, 'Carnitas': 12 } }, [
+            priceBy: 'estilo', prices: { 'Regular': 8, 'Carne': 10, 'Pollo': 10, 'Carnitas': 10 } }, [
             { es: 'Queso derretido', en: 'Melted cheese' },
             { es: 'Pico de gallo', en: 'Pico de gallo' },
             { es: 'Guacamole', en: 'Guacamole' },
@@ -207,9 +208,12 @@ window.TFC_MENU = [
       {
         title: { es: 'Para acompañar', en: 'On the side' },
         items: [
-          { id: 'ap-guac', name: 'Guacamole', price: 6, orderable: true },
-          { id: 'ap-pico', name: 'Pico de gallo', price: 3, orderable: true },
-          { id: 'ap-cielito', name: 'Cielito Lindo con chips', price: 6, orderable: true }, // added 2026-11-04; owner 2026-11-11: $6.99 (base 6 with the site rule); the «Precios» row has Precio base blank, so this value applies
+          // Owner, 2026-11-30: lower prices — guacamole $4.99 (base 4, was 6), pico de gallo $2.99 (base 2, was 3), Cielito Lindo $5.99 (base 5, was 6).
+          { id: 'ap-guac', name: 'Guacamole', price: 4, orderable: true },
+          { id: 'ap-pico', name: 'Pico de gallo', price: 2, orderable: true },
+          // Added 2026-11-04. Its «Precios» row has «Precio base» blank, so this value applies until the owner types 5 there (the «Nuevo precio»
+          // tag only counts prices typed in the sheet: config.priceDrop).
+          { id: 'ap-cielito', name: 'Cielito Lindo con chips', price: 5, orderable: true },
         ],
       },
     ],
@@ -223,12 +227,13 @@ window.TFC_MENU = [
       {
         title: { es: 'Ensaladas', en: 'Salads' },
         items: [
+          // Owner, 2026-11-30: lower prices — Caesar $8.99 / $11.99 (base 8 / 11, was 10 / 13), Chef Salad $10.99 / $12.99 (base 10 / 12, was 11 / 13).
           { id: 'en-caesar', name: 'Caesar', desc: { es: 'Sola o con pollo', en: 'Plain or with chicken' }, orderable: true,
             options: [{ key: 'pollo', label: { es: 'Pollo', en: 'Chicken' }, choices: ['Sin pollo', 'Con pollo'] }],
-            priceBy: 'pollo', prices: { 'Sin pollo': 10, 'Con pollo': 13 } },
+            priceBy: 'pollo', prices: { 'Sin pollo': 8, 'Con pollo': 11 } },
           { id: 'en-chef', name: 'Chef Salad', desc: { es: 'Sola o con pollo', en: 'Plain or with chicken' }, orderable: true,
             options: [{ key: 'pollo', label: { es: 'Pollo', en: 'Chicken' }, choices: ['Sin pollo', 'Con pollo'] }],
-            priceBy: 'pollo', prices: { 'Sin pollo': 11, 'Con pollo': 13 } },
+            priceBy: 'pollo', prices: { 'Sin pollo': 10, 'Con pollo': 12 } },
         ],
       },
     ],
@@ -244,8 +249,8 @@ window.TFC_MENU = [
         items: [
           TFC_FRUTAS,
           { id: 'po-flan', name: 'Flan de guava y queso', price: 6, orderable: true },
-          { id: 'po-tres-leches', name: 'Tres leches', price: 7, orderable: true },
-          { id: 'po-choco', name: 'Choco Fudge Cake', price: 8, orderable: true },
+          { id: 'po-tres-leches', name: 'Tres leches', price: 5, orderable: true }, // owner, 2026-11-30: $5.99 (base 5, was 7); still «Próximamente» (comingSoon)
+          { id: 'po-choco', name: 'Choco Fudge Cake', price: 6, orderable: true },      // owner, 2026-11-30: $6.99 (base 6, was 8)
           { id: 'po-carrot', name: 'Carrot Cake', price: 8, orderable: true }, // added 2026-11-11 (owner: $8.99, base 8 with the site rule)
         ],
       },

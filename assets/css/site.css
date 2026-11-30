@@ -198,7 +198,73 @@ p { margin: 0 0 1em; }
   .promo-hero.is-pending { min-height: 470px; }
 }
 
-/* ---------- catering ad (home, every day; config.cateringAd). Big banner, or .is-slim strip under the promo banner ---------- */
+/* ---------- price-drop banner (home; config.priceDrop «¡Te escuchamos! Bajamos los precios», owner 2026-11-30). The one big banner while it
+   runs (the pizza and catering ads become slim strips under it); .is-slim only under a weekly-promo banner ---------- */
+.dp-ad {
+  position: relative; overflow: hidden; color: #fff;
+  background: linear-gradient(rgba(0,0,0,.18), rgba(0,0,0,.18)), url('/assets/img/pattern-tile.png') repeat var(--red); background-size: auto, 300px; /* same recipe as .section-red: white text ≥4.6:1 */
+  border-bottom: 5px solid var(--amber);
+  animation: promo-in .55s cubic-bezier(.2,.8,.2,1) both;
+}
+.dp-ad[hidden] { display: none; }
+.dp-ad :focus-visible { outline-color: #fff; }
+.dp-inner { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 18px 34px; align-items: center; padding-top: 26px; padding-bottom: 26px; }
+.dp-badge {
+  position: relative; width: 138px; height: 138px; display: grid; place-content: center; justify-items: center; text-align: center; color: var(--green-deep);
+  transform: rotate(-8deg); filter: drop-shadow(0 8px 12px rgba(0,0,0,.35));
+  animation: promo-burst-in .7s .2s cubic-bezier(.3,1.6,.5,1) both, promo-pulse 1.6s 1.1s ease-in-out 2;
+}
+.dp-badge::before { /* the same amber star as the old weekly-promo burst */
+  content: ''; position: absolute; inset: 0; background: var(--amber);
+  clip-path: polygon(50% 0%, 61% 11%, 75% 6%, 80% 20%, 94% 25%, 89% 39%, 100% 50%, 89% 61%, 94% 75%, 80% 80%, 75% 94%, 61% 89%, 50% 100%, 39% 89%, 25% 94%, 20% 80%, 6% 75%, 11% 61%, 0% 50%, 11% 39%, 6% 25%, 20% 20%, 25% 6%, 39% 11%);
+}
+.dp-badge > * { position: relative; }
+.dp-arrow { display: block; width: 36px; height: auto; }
+.dp-badge-txt { font-weight: 900; font-size: .74rem; letter-spacing: .8px; text-transform: uppercase; line-height: 1.1; max-width: 7em; margin-top: 4px; }
+.dp-kicker { display: inline-block; background: var(--amber); color: var(--green-deep); font-weight: 900; font-size: .84rem; letter-spacing: 1px; text-transform: uppercase; border-radius: 999px; padding: .3em 1em; margin-bottom: 8px; }
+.dp-title { font-family: var(--font-display); line-height: 1.12; letter-spacing: .2px; color: #fff; font-size: clamp(1.9rem, 4.6vw, 3rem); margin: 0 0 .15em; text-shadow: 0 2px 0 rgba(0,0,0,.18); }
+.dp-sub { font-family: var(--font-accent); font-style: italic; font-weight: 800; font-size: clamp(1.08rem, 2.2vw, 1.3rem); margin: 0; color: #fff; }
+.dp-list { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.dp-list:empty { display: none; }
+.dp-list li { background: rgba(0,0,0,.26); border-radius: 999px; padding: .34em .95em; font-size: .95rem; font-weight: 800; }
+.dp-price { white-space: nowrap; }
+.dp-ad .was { color: #ffd9cb; font-weight: 700; }
+.dp-list .now { font-size: 1.1rem; font-weight: 900; color: #fff; }
+.dp-act { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.dp-act .btn { box-shadow: 0 6px 0 rgba(0,0,0,.22); }
+.dp-act .btn:hover { transform: translateY(-2px); }
+.dp-menu { color: #fff; font-weight: 800; font-size: .95rem; }
+.dp-menu:hover { color: var(--amber-soft); }
+.dp-fine { font-size: .8rem; font-weight: 700; color: #ffe9dc; max-width: 17em; }
+.dp-ad.is-slim { animation: none; border-bottom-width: 4px; }
+.dp-ad.is-slim .dp-badge, .dp-ad.is-slim .dp-sub, .dp-ad.is-slim .dp-list, .dp-ad.is-slim .dp-menu, .dp-ad.is-slim .dp-fine { display: none; }
+.dp-ad.is-slim .dp-inner { grid-template-columns: minmax(0, 1fr) auto; padding-top: 12px; padding-bottom: 12px; gap: 10px 24px; }
+.dp-ad.is-slim .dp-kicker { margin: 0 .5em 0 0; vertical-align: middle; }
+.dp-ad.is-slim .dp-title { display: inline; font-size: clamp(1.25rem, 2.6vw, 1.6rem); vertical-align: middle; }
+.dp-ad.is-slim .dp-act .btn { padding: .65em 1.2em; font-size: .98rem; }
+@media (max-width: 760px) {
+  .dp-inner { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "badge kick" "badge title" "sub sub" "list list" "act act"; gap: 2px 16px; padding-top: 18px; padding-bottom: 20px; }
+  .dp-copy { display: contents; }
+  .dp-badge { grid-area: badge; width: 98px; height: 98px; }
+  .dp-arrow { width: 26px; }
+  .dp-badge-txt { font-size: .56rem; letter-spacing: .3px; }
+  .dp-kicker { grid-area: kick; align-self: end; justify-self: start; font-size: .76rem; margin-bottom: 2px; }
+  .dp-title { grid-area: title; align-self: start; font-size: clamp(1.55rem, 7.4vw, 2rem); margin: 0; }
+  .dp-sub { grid-area: sub; margin-top: 10px; font-size: 1.05rem; }
+  /* phones: a compact price board (name left, old → new price right) instead of eight pills, so the banner stays short */
+  .dp-list { grid-area: list; margin-top: 12px; display: block; background: rgba(0,0,0,.24); border-radius: var(--radius-sm); padding: 4px 14px; }
+  .dp-list li { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 10px; background: none; border-radius: 0; padding: .4em 0; font-size: .92rem; line-height: 1.3; }
+  .dp-list li + li { border-top: 1px dashed rgba(255,255,255,.28); }
+  .dp-price { text-align: right; }
+  .dp-act { grid-area: act; margin-top: 14px; }
+  .dp-act .btn { width: 100%; }
+  .dp-ad.is-slim .dp-inner { grid-template-columns: 1fr; grid-template-areas: "kick" "title" "act"; text-align: center; }
+  .dp-ad.is-slim .dp-kicker { justify-self: center; margin: 0; }
+  .dp-ad.is-slim .dp-title { display: block; }
+  .dp-ad.is-slim .dp-act .btn { width: auto; }
+}
+
+/* ---------- catering ad (home, every day; config.cateringAd). Big banner, or .is-slim strip under the price-drop banner / pizza ad ---------- */
 .cat-ad {
   position: relative; overflow: hidden; color: var(--green-deep);
   background: repeating-linear-gradient(135deg, rgba(255,255,255,.09) 0 16px, transparent 16px 32px), var(--amber); /* green-deep text on amber: 6.4:1 */
@@ -250,7 +316,7 @@ p { margin: 0 0 1em; }
   .cat-ad.is-slim .cat-act .btn { width: auto; }
 }
 
-/* ---------- pizza ad (home; config.pizzaAd, soft opening 2026-11-24). Big banner, or .is-slim strip under the Friday-promo banner ---------- */
+/* ---------- pizza ad (home; config.pizzaAd, soft opening 2026-11-24). Big banner, or .is-slim strip under the price-drop banner ---------- */
 .pz-ad {
   position: relative; overflow: hidden; color: #fff;
   background: radial-gradient(circle at 9% 50%, rgba(245,153,36,.42), transparent 34%), linear-gradient(rgba(0,0,0,.32), rgba(0,0,0,.32)), url('/assets/img/pattern-tile.png') repeat var(--green-deep);
@@ -349,7 +415,11 @@ p { margin: 0 0 1em; }
 .soon-badge { align-self: flex-start; background: #fff; color: var(--green-deep); font-weight: 900; font-size: .78rem; letter-spacing: .6px; text-transform: uppercase; border-radius: 999px; padding: .3em .9em; margin-bottom: 12px; }
 .soon-tag { display: inline-block; vertical-align: middle; margin-left: .35em; padding: .1em .55em; border-radius: 999px; background: var(--amber-soft); color: var(--green-deep); font-size: .68rem; font-weight: 900; letter-spacing: .5px; text-transform: uppercase; line-height: 1.5; }
 /* Weekly promotion (config.weeklyPromo): tag next to a discounted dish and the crossed-out normal price in the cart */
-.promo-tag { display: inline-block; vertical-align: middle; margin-left: .35em; padding: .1em .55em; border-radius: 999px; background: var(--red-deep); color: #fff; font-size: .68rem; font-weight: 900; letter-spacing: .5px; text-transform: uppercase; line-height: 1.5; white-space: nowrap; }
+.promo-tag, .drop-tag { display: inline-block; vertical-align: middle; margin-left: .35em; padding: .1em .55em; border-radius: 999px; background: var(--red-deep); color: #fff; font-size: .68rem; font-weight: 900; letter-spacing: .5px; text-transform: uppercase; line-height: 1.5; white-space: nowrap; }
+/* «Nuevo precio» (config.priceDrop, owner 2026-11-30): same family as .promo-tag, in green with a down arrow (the arrow is not read aloud) */
+.drop-tag { background: var(--green); }
+.drop-tag::before { content: '\2193\00a0'; content: '\2193\00a0' / ''; }
+.pick-right .mi-price:has(.was) { max-width: 200px; } /* the order picker: room for «antes $10.99 $8.99» on one line per option */
 .cart-price .promo-tag { margin-left: 0; }
 .was { color: var(--muted); font-weight: 700; text-decoration: line-through; }
 .mi-soon { margin-left: auto; }

@@ -375,7 +375,7 @@
             <span class="pick-right">${TFC.soonTag()}</span>
           </div>` : `
           <button type="button" class="pick-item" data-add="${it.id}">
-            <span class="sr-only">${L('Añadir', 'Add')}: </span><span class="pick-main"><span class="mi-name">${esc(tr(it.name))}${TFC.promoTag(it)}</span>${it.desc ? `<span class="mi-desc">${esc(TFC.pick(it.desc))}</span>` : ''}</span>
+            <span class="sr-only">${L('Añadir', 'Add')}: </span><span class="pick-main"><span class="mi-name">${esc(tr(it.name))}${TFC.promoTag(it)}${TFC.dropTag(it)}</span>${it.desc ? `<span class="mi-desc">${esc(TFC.pick(it.desc))}</span>` : ''}</span>
             <span class="pick-right"><span class="mi-price">${TFC.priceHtml(it) || esc(L('precio en mostrador', 'counter price'))}</span><span class="pick-plus" aria-hidden="true">+</span></span>
           </button>`).join('')).join('');
       picker.innerHTML = `
@@ -830,6 +830,8 @@
     };
     renderStatic();
     document.addEventListener('tfc:lang', () => { renderStatic(); renderPicker(); renderCart(); });
+    // The price-drop dates (config.priceDrop) started or ended while the page was open: redraw the «Nuevo precio» tags (display only).
+    document.addEventListener('tfc:drop', () => renderPicker());
     // Sheet prices arrived or changed (prices.js): re-index, drop what the owner hid, clear options no longer offered,
     // redraw the picker (keeping its scroll and focus) and the cart, and tell the customer what changed.
     document.addEventListener('tfc:prices', () => {

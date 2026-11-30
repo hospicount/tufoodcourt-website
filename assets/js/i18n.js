@@ -58,6 +58,13 @@ window.TFC_EN = {
   'hero.cta1': 'See the menu',
   'hero.cta2': 'Order delivery or pickup',
   'hero.cta3': 'Catering on your budget',
+  // home price-drop banner (config.priceDrop, owner 2026-11-30: «¡Te escuchamos! Bajamos los precios»)
+  'dp.badge': 'New prices',
+  'dp.kicker': 'We heard you!',
+  'dp.title': 'Lower prices',
+  'dp.sub': 'Starting today and every day, so eating well costs you less.',
+  'dp.cta': 'Order now →',
+  'dp.menu': 'See the menu with the new prices',
   // home catering ad (top banner / slim strip)
   'pz.new': 'New!',
   'pz.kSoft': 'Soft opening this week',

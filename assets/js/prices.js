@@ -67,6 +67,7 @@
       if (d.prices) it.prices = { ...d.prices };
       d.options.forEach((x) => { x.o.choices = x.choices.slice(); });
       delete it.available;
+      delete it.sheetPriced;
     });
   }
 
@@ -159,6 +160,10 @@
     const key = to && keys.find((x) => norm(x) === to);
     return key && !named.has(code + '|' + norm(key)) ? key : opt;
   }
+  // `it.sheetPriced` = { option: true } ('' for a flat price): the prices the owner actually typed in «Precio base». Owner, 2026-11-30: the
+  // «Nuevo precio» tags and the home price-drop banner (config.priceDrop, site.js) only count a price that comes from the sheet, so nothing
+  // is announced before the owner types the new bases (a blank cell keeps the menu.js price, which already is the new one).
+  const markSheet = (it, key) => { (it.sheetPriced || (it.sheetPriced = {}))[key] = true; };
   function applyEntries(entries) {
     let n = 0;
     const named = new Set(); // "code|option" written exactly (not through OPT_ALIAS) somewhere in the sheet
@@ -190,7 +195,7 @@
         }
         const key = keys.find((x) => norm(x) === norm(opt));
         if (!key) { warn(`fila ${e.line}: la opción «${e.opt}» no existe para «${label}» (${keys.join(' / ')}); se ignora`); return; }
-        if (hasPrice) { it.prices[key] = price; n++; }
+        if (hasPrice) { it.prices[key] = price; markSheet(it, key); n++; }
         if (hide) {
           delete it.prices[key];
           d.options.forEach((x) => { if (x.o.key === it.priceBy) x.o.choices = x.o.choices.filter((c) => c !== key); });
@@ -199,7 +204,7 @@
         }
       } else {
         if (e.opt) { warn(`fila ${e.line}: «${label}» no tiene precio por opción; esa fila se ignora (deja la Opción vacía)`); return; }
-        if (hasPrice) { it.price = price; n++; }
+        if (hasPrice) { it.price = price; markSheet(it, ''); n++; }
         if (hide) { it.available = false; n++; }
       }
     });

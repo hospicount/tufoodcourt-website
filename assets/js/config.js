@@ -42,7 +42,7 @@ window.TFC_CONFIG = {
   },
   // Whole days closed on top of the weekly schedule (holidays). Key = 'YYYY-MM-DD' (Puerto Rico date); value = the reason shown to
   // customers ({ es, en }, or '' for none). On these days the order form takes no orders (the date gets «Ese día estamos cerrados
-  // (Navidad)»), the Friday promotion is skipped (no banner, no promo prices), «Hoy en la línea criolla» shows nothing, and the hours
+  // (Navidad)»), a weekly promotion, if one is on, is skipped (no banner, no promo prices), «Hoy en la línea criolla» shows nothing, and the hours
   // lines (home «Horario» card + every page's footer) list the closures of the next 3 weeks. Catering requests are not limited (the owner arranges those). A past date can be
   // deleted or left; it does nothing. Owner, 2026-11-27: closed on all these days (open on Jan 11 Hostos and Jan 18 MLK).
   closedDates: {
@@ -79,21 +79,42 @@ window.TFC_CONFIG = {
   // Exception: items with `exact: true` in menu.js (the drinks: $1.50 / water $1.00) are shown exactly as written, with no % and no rounding.
   priceAdjustPercent: 3.8,
   priceRounding: 'up99', // 'up99' | 'none'
-  // Weekly promotion (owner, 2026-11-20: «Fridays, fruit salads and salads 50% off»). On `day` (0 = Sunday … 5 = Friday) the listed items cost
-  // `percent`% less than their normal site price; the result is rounded DOWN to the cent (7.99 → 3.99, 10.99 → 5.49). It follows the
-  // pickup/delivery DATE chosen on the order form (not the day the order is placed), and an addition keeps its order's date.
-  // `items` = station ids and/or dish ids from menu.js. `from` = first date it applies (YYYY-MM-DD; '' = already on) — the «Viernes −50%» tags
-  // on the menus appear from that date too. Set weeklyPromo: null to switch it off. (The future daily-menu email must apply the same rule; see README.)
-  weeklyPromo: {
-    day: 5,
-    percent: 50,
-    from: '2026-11-20', // owner (2026-11-20): start the same day — Friday 2026-11-20 is the first promo day
-    items: ['ensaladas', 'de-frutas'],
-    name: { es: 'Viernes de ensaladas', en: 'Salad Friday' },
-    what: { es: 'ensaladas y ensalada de frutas', en: 'salads and fruit salad' }, // wording for the home banner (keep in step with `items`)
-    // Home banner: shown from this many days before the promo day until that day's last call (owner, 2026-11-23: «every Thursday, start
-    // with the Friday 50% off» → 1 = from Thursday). The rest of the week the top of the home page runs the catering ad instead.
-    announceDaysBefore: 1,
+  // Weekly promotion: OFF since 2026-11-30 (owner: lower prices every day replace «Viernes de ensaladas −50%», which ran from
+  // 2026-11-20). null = no promo prices, no «Viernes −50%» tags, no Thursday/Friday banner. To run a weekly promotion again, put back an
+  // object like this one (README → «Promo semanal»; the git history has the old one):
+  //   weeklyPromo: { day: 5, percent: 50, from: 'YYYY-MM-DD', items: ['ensaladas', 'de-frutas'],
+  //     name: { es: 'Viernes de ensaladas', en: 'Salad Friday' }, what: { es: 'ensaladas y ensalada de frutas', en: 'salads and fruit salad' },
+  //     announceDaysBefore: 1 },
+  // On `day` (0 = Sunday … 5 = Friday) the listed items (station or dish ids) cost `percent`% less, rounded DOWN to the cent; it follows the
+  // pickup/delivery DATE of the order; the home banner shows from `announceDaysBefore` days before until that day's last call.
+  weeklyPromo: null,
+  // «¡Te escuchamos! Bajamos los precios» (owner approved 2026-11-30: permanent lower prices, every day — NOT a limited-time sale).
+  // DISPLAY ONLY: it never changes a price, a cart line, a total or the order email. The prices themselves are the «Precio base» of the
+  // «Precios» tab (and menu.js as the fallback). This block only says what the site showed BEFORE, so that, from `from` to `until`
+  // (Puerto Rico dates, both included), the menus put a «Nuevo precio» tag on a lowered dish (with the old price crossed out, except the
+  // dishes in `noWas`) and the home page shows the big «¡Te escuchamos!» banner (the pizza and catering ads become slim strips under it).
+  // GUARD: a dish (or an option) only counts while the price the site charges now — the «Precio base» the owner typed in «Precios»,
+  // after the 3.8% / .99 rule — is LOWER than its `was` price here. A row still at its old base, a blank «Precio base» (menu.js),
+  // a sheet that has not loaded, «No», «Próximamente» (comingSoon) → no tag and nothing in the banner; with nothing lowered there is no banner.
+  // `was` = the old ONLINE price (with the 3.8% / .99 rule), per dish id, or 'dish id|option' (the option exactly as in menu.js) for dishes
+  // priced by option. The banner lists the dishes in this order. To end it early: priceDrop: null, or an earlier `until` (until: '' = no end).
+  // The prices stay low after `until`; only the tags and the banner go away.
+  priceDrop: {
+    from: '2026-11-30',
+    until: '2026-12-14',
+    was: {
+      'en-caesar|Sin pollo': 10.99, 'en-caesar|Con pollo': 13.99,   // → $8.99 / $11.99 (base 8 / 11)
+      'en-chef|Sin pollo': 11.99, 'en-chef|Con pollo': 13.99,       // → $10.99 / $12.99 (base 10 / 12)
+      'na-nachos|Carne': 12.99, 'na-nachos|Pollo': 12.99, 'na-nachos|Carnitas': 12.99, // → $10.99 (base 10; the sheet row «Cerdo» = Carnitas)
+      'ap-guac': 6.99,                                              // → $4.99 (base 4)
+      'ap-pico': 3.99,                                              // → $2.99 (base 2)
+      'ap-cielito': 6.99,                                           // → $5.99 (base 5)
+      'po-tres-leches': 7.99,                                       // → $5.99 (base 5; still «Próximamente» in comingSoon, so not shown yet)
+      'po-choco': 8.99,                                             // → $6.99 (base 6)
+      'pz-meat|10"': 14.99, 'pz-meat|16"': 29.99,                   // → $13.99 / $26.99 (base 13 / 26)
+    },
+    // Lowered too, but the old price is never shown: the pizzas only opened on 2026-11-24 (owner: new price only, never «antes»).
+    noWas: ['pz-meat'],
   },
   paymentOptions: ['ATH Móvil', 'Tarjeta de crédito', 'Efectivo'], // Spanish values; EN display in i18n.js TFC_EN_VALUES
   confirmChannels: ['Llamada', 'Texto (SMS)', 'WhatsApp', 'Email'],
@@ -102,13 +123,13 @@ window.TFC_CONFIG = {
   // Catering: how many hours before the service time a request must arrive (48 = two days). No minimum headcount.
   cateringLeadHours: 48,
   // Home page catering ad («¡No cotizamos! Danos tu presupuesto y te hacemos tu actividad.», owner 2026-11-23): runs every day — the big
-  // banner at the top of the home page, or a slim strip under the Friday-promo banner while that one is on. false = hide both.
+  // banner at the top of the home page, or a slim strip under the price-drop banner / pizza ad while one of those is on. false = hide both.
   cateringAd: true,
   // Home page pizza ad (owner, 2026-11-24: «Today we start with the pizzas!!! … Soft opening this week»). Shown from `from` to `until`
   // (Puerto Rico dates, both days included; '' = no end). Until `softOpeningUntil` (included) it says «Soft opening esta semana» and invites
   // people to try them; afterwards «¡Nuevo en Tu Food Court!». It hides itself while 'pizza' is in comingSoon or while every pizza is «No»
-  // in the «Precios» tab (nothing to order). Only one big banner at a time: the Friday-promo banner on its days, otherwise this one; the
-  // others become slim strips under it. null = off.
+  // in the «Precios» tab (nothing to order). Only one big banner at a time, in this order: a weekly-promo banner (none now), the price-drop
+  // banner (priceDrop), this one, the catering ad; the others become slim strips under it. null = off.
   pizzaAd: { from: '2026-11-24', softOpeningUntil: '2026-11-27', until: '2026-12-11' },
 
   // "Hoy en la línea criolla": a Google Sheet the owner edits (one row per day, see README). Share the sheet as

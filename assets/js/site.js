@@ -59,18 +59,20 @@
   };
   // Is `it` (a menu item) discounted on the date `iso` (YYYY-MM-DD)?
   TFC.promoApplies = (it, iso) => promoOn() && !!it && isoDow(iso) === C.weeklyPromo.day && !(C.weeklyPromo.from && iso < C.weeklyPromo.from) && !(TFC.time && TFC.time.closedDate(iso)) && inPromo(it); // no promo on a holiday (config.closedDates)
-  // Normal price → promotional price, rounded DOWN to the cent (cents arithmetic: no floating-point surprises).
-  TFC.promoPrice = (regular) => Math.floor(Math.round(regular * 100) * (100 - C.weeklyPromo.percent) / 100 + 1e-9) / 100;
+  // Normal price → promotional price, rounded DOWN to the cent (cents arithmetic: no floating-point surprises). No promotion → unchanged.
+  // (weeklyPromo is null since 2026-11-30; every helper below stays safe with null.)
+  TFC.promoPrice = (regular) => (promoOn() ? Math.floor(Math.round(regular * 100) * (100 - C.weeklyPromo.percent) / 100 + 1e-9) / 100 : regular);
   TFC.promoPercent = () => (promoOn() ? C.weeklyPromo.percent : 0);
   // Short label, language-aware: «Viernes −50%» / «Fridays 50% off». kitchen = Spanish, lower-case (for the order email).
   TFC.promoLabel = (kitchen) => {
     const p = C.weeklyPromo;
+    if (!promoOn()) return '';
     if (lang === 'en' && !kitchen) return `${DAY_NAMES.en[p.day]}s ${p.percent}% off`;
     const d = DAY_NAMES.es[p.day];
     return `${kitchen ? d : d.charAt(0).toUpperCase() + d.slice(1)} −${p.percent}%`;
   };
   TFC.promoName = (kitchen) => { // never throws: a missing or plain-string `name` falls back to a generic label (it sits on the order-sending path)
-    const n = C.weeklyPromo.name;
+    const n = C.weeklyPromo && C.weeklyPromo.name;
     return TFC.pick(kitchen && n && typeof n === 'object' ? n.es : n) || (lang === 'en' && !kitchen ? 'Weekly promo' : 'Promo semanal');
   };
   // Menu tag next to a discounted dish; shown once the promotion has started (today, Puerto Rico time, is on or after `from`).
@@ -89,6 +91,29 @@
     if (!promoOn() || (C.weeklyPromo.from && todayPR() < C.weeklyPromo.from)) return '';
     return inPromo(it) && !TFC.isSoon(it.id) ? `<span class="promo-tag">${esc(TFC.promoLabel(false))}</span>` : '';
   };
+
+  // ---------- price drop (config.priceDrop: «¡Te escuchamos! Bajamos los precios», owner 2026-11-30) ----------
+  // DISPLAY ONLY: the «Nuevo precio» tag, the old price crossed out and the home banner. TFC.price, cart lines, totals and the order email
+  // never look at this. A dish (or one of its options) counts only between `from` and `until` (Puerto Rico dates, like pizzaAd), once the
+  // «Precios» tab (or its cached copy) has been applied, when its price came from that tab (prices.js sheetPriced: a blank «Precio base»
+  // does not count) and is LOWER than the old online price in `was`, and while it can be ordered (not «No», not «Próximamente»).
+  const dropCfg = () => { const d = C.priceDrop; return d && typeof d === 'object' && d.was && typeof d.was === 'object' ? d : null; };
+  TFC.dropOn = () => { const d = dropCfg(); if (!d || !d.from) return false; const t = todayPR(); return t >= d.from && !(d.until && t > d.until); };
+  const dropKnown = () => !C.pricesSheetId || TFC.pricesKnown === true;
+  const fromSheet = (it, key) => !C.pricesSheetId || !!(it.sheetPriced && it.sheetPriced[key]);
+  // null, or { opts: [{ key, was, now }] (the lowered options; key '' = flat price), showWas, was(key) → old price to cross out or 0 }.
+  TFC.drop = (it) => {
+    if (!it || !TFC.dropOn() || !dropKnown() || it.available === false || TFC.isSoon(it.id)) return null;
+    const d = dropCfg();
+    const opts = (it.priceBy ? priced(it) : it.price == null ? [] : [['', it.price]]).map(([key, base]) => {
+      const was = d.was[key ? it.id + '|' + key : it.id];
+      return { key, was: typeof was === 'number' ? was : 0, now: adjust(base, it) };
+    }).filter((o) => o.was > 0 && o.now < o.was && fromSheet(it, o.key));
+    if (!opts.length) return null;
+    const showWas = !(Array.isArray(d.noWas) && d.noWas.includes(it.id)); // pz-meat: new price only, never «antes»
+    return { opts, showWas, was: (key) => { const o = showWas && opts.find((x) => x.key === key); return o ? o.was : 0; } };
+  };
+  TFC.dropTag = (it) => (TFC.drop(it) ? `<span class="drop-tag">${lang === 'en' ? 'New price' : 'Nuevo precio'}</span>` : '');
   // The next promo day we can still take orders for: today while same-day orders are open (before last call), otherwise the next one.
   // null = no promotion, not started yet, or the promo day is not an opening day.
   TFC.promoNext = () => {
@@ -119,16 +144,20 @@
   };
   // Same label as HTML: each variant is an unbreakable span so long labels wrap between variants on phones.
   // `iso` (optional): when the weekly promotion applies to the dish on that date, each price shows «was → now».
+  // Otherwise, a price lowered by config.priceDrop shows the old price crossed out before it («antes $6.99 ahora $4.99»; display only).
   TFC.priceHtml = (it, iso) => {
     const on = !!iso && TFC.promoApplies(it, iso);
+    const drop = on ? null : TFC.drop(it);
     const en = lang === 'en';
-    const m = (v) => {
+    const m = (v, key) => {
       const r = adjust(v, it);
-      return on ? `<s class="was"><span class="sr-only">${en ? 'regular price ' : 'precio normal '}</span>${TFC.money(r)}</s> <span class="now"><span class="sr-only">${en ? 'now ' : 'ahora '}</span>${TFC.money(TFC.promoPrice(r))}</span>` : TFC.money(r);
+      if (on) return `<s class="was"><span class="sr-only">${en ? 'regular price ' : 'precio normal '}</span>${TFC.money(r)}</s> <span class="now"><span class="sr-only">${en ? 'now ' : 'ahora '}</span>${TFC.money(TFC.promoPrice(r))}</span>`;
+      const w = drop ? drop.was(key) : 0;
+      return w ? `<s class="was"><span class="sr-only">${en ? 'was ' : 'antes '}</span>${TFC.money(w)}</s> <span class="now"><span class="sr-only">${en ? 'now ' : 'ahora '}</span>${TFC.money(r)}</span>` : TFC.money(r);
     };
-    if (it.priceBy) return priced(it).map(([k, v]) => `<span class="var">${named(it) ? esc(TFC.tr(k)) + ' ' : ''}${m(v)}</span>`).join(' <span class="sep">·</span> ');
+    if (it.priceBy) return priced(it).map(([k, v]) => `<span class="var">${named(it) ? esc(TFC.tr(k)) + ' ' : ''}${m(v, k)}</span>`).join(' <span class="sep">·</span> ');
     if (it.price == null) return '';
-    return on ? `<span class="var">${m(it.price)}</span>` : m(it.price);
+    return on || (drop && drop.was('')) ? `<span class="var">${m(it.price, '')}</span>` : m(it.price, '');
   };
 
   // Spanish lives in the HTML; English in TFC_EN keyed by data-i18n. Originals are cached so toggling back works.
@@ -397,7 +426,7 @@
         ${sec.groups ? `<div class="menu-groups">${sec.groups.map((g) => `
           <div class="menu-group"><h4>${esc(TFC.pick(g.label))}</h4><ul>${g.list.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></div>`).join('')}</div>` : `
         <ul class="menu-items">${TFC.visibleItems(sec).map((it) => `
-          <li><div class="mi-row"><span class="mi-name">${esc(TFC.tr(it.name))}${soon ? '' : TFC.promoTag(it)}</span>${soon ? '' : TFC.isSoon(it.id) ? `<span class="mi-soon">${TFC.soonTag()}</span>` : `<span class="mi-price">${TFC.priceHtml(it, live) || esc(lang === 'en' ? 'counter price' : 'precio en mostrador')}</span>`}</div>${it.desc ? `<span class="mi-desc">${esc(TFC.pick(it.desc))}</span>` : ''}</li>`).join('')}</ul>`}
+          <li><div class="mi-row"><span class="mi-name">${esc(TFC.tr(it.name))}${soon ? '' : TFC.promoTag(it) + TFC.dropTag(it)}</span>${soon ? '' : TFC.isSoon(it.id) ? `<span class="mi-soon">${TFC.soonTag()}</span>` : `<span class="mi-price">${TFC.priceHtml(it, live) || esc(lang === 'en' ? 'counter price' : 'precio en mostrador')}</span>`}</div>${it.desc ? `<span class="mi-desc">${esc(TFC.pick(it.desc))}</span>` : ''}</li>`).join('')}</ul>`}
       </section>`).join('');
     root.innerHTML = `
       <div class="menu-tabs">${tabs}</div>
@@ -503,6 +532,55 @@
       </div>`;
     return true;
   }
+  // ---------- home price-drop banner (config.priceDrop: «¡Te escuchamos! Bajamos los precios», owner 2026-11-30) ----------
+  // The dishes that really got cheaper (TFC.drop), one list item each (pills; a price board on phones), in the order of config.priceDrop.was. A dish priced by option shows its
+  // cheapest lowered option («desde» when its lowered options cost different amounts; the option's name when only one of several dropped).
+  // Only dishes that can be ordered (orderable, not «No», not «Próximamente»); being outside its station hours (pizza) is fine.
+  function dropDishes() {
+    const d = dropCfg();
+    if (!d) return [];
+    const order = Object.keys(d.was).map((k) => k.split('|')[0]);
+    const out = [], seen = new Set();
+    (window.TFC_MENU || []).forEach((s) => {
+      if (TFC.isSoon(s.id)) return;
+      (s.sections || []).forEach((sec) => TFC.visibleItems(sec).forEach((it) => {
+        if (seen.has(it.id) || !it.orderable) return;
+        const x = TFC.drop(it);
+        if (!x) return;
+        seen.add(it.id);
+        const best = x.opts.reduce((a, b) => (b.now < a.now ? b : a));
+        const one = x.opts.length === 1 && !!best.key && priced(it).length > 1 && named(it);
+        out.push({ id: it.id, station: s.id, name: TFC.tr(it.name) + (one ? ' · ' + TFC.tr(best.key) : ''), from: x.opts.some((o) => o.now !== best.now), was: x.showWas ? best.was : 0, now: best.now });
+      }));
+    });
+    return out.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  }
+  function dropChips(dishes, en) {
+    return dishes.map((x) => `<li><span class="dp-name">${esc(x.name)}</span> <span class="dp-price">${x.from ? (en ? 'from ' : 'desde ') : ''}${x.was ? `<s class="was"><span class="sr-only">${en ? 'was ' : 'antes '}</span>${TFC.money(x.was)}</s> ` : ''}<span class="now">${x.was ? `<span class="sr-only">${en ? 'now ' : 'ahora '}</span>` : ''}${TFC.money(x.now)}</span></span></li>`).join('');
+  }
+  // '1' = this device last showed the banner: the pre-paint script in index.html then reserves it before the first paint. Anything else
+  // (or a first visit) starts hidden, so nothing is announced before the «Precios» tab has confirmed that some price really dropped.
+  const DROP_FLAG = 'tfc-drop-ad';
+  // Shows/hides the banner (static markup in index.html) and fills its live bits; `slim` = a weekly-promo banner is on above it.
+  function dropAd(slim) {
+    const el = document.querySelector('[data-drop-ad]');
+    if (!el) return false;
+    const dishes = dropDishes(); // [] outside the dates, before the sheet has answered, or when nothing is cheaper than its `was` price
+    if (dropKnown()) { try { localStorage.setItem(DROP_FLAG, dishes.length ? '1' : '0'); } catch (e) { /* storage unavailable */ } }
+    if (!dishes.length) { el.hidden = true; return false; }
+    const en = lang === 'en';
+    el.classList.toggle('is-slim', slim);
+    const list = el.querySelector('[data-dp-list]');
+    const html = dropChips(dishes, en);
+    if (list && list.dataset.key !== html) { list.dataset.key = html; list.innerHTML = html; }
+    const menu = el.querySelector('[data-dp-menu]'); // «Ver el menú con los nuevos precios» opens the menu on the first lowered dish's station
+    if (menu) menu.dataset.stationLink = dishes[0].station;
+    const fine = el.querySelector('[data-dp-fine]');
+    if (fine) fine.textContent = `${C.deliveryPaused ? (en ? 'Pickup at the counter' : 'Recogido en el mostrador') : (en ? 'Pickup or delivery' : 'Recogido o delivery')}\u00a0· ${en ? 'Prices + IVU' : 'Precios + IVU'}`;
+    el.hidden = false;
+    return true;
+  }
+
   // ---------- home pizza ad (config.pizzaAd: soft opening 2026-11-24) ----------
   // 'soft' (soft-opening days), 'new' (afterwards) or '' (outside the dates, or the Pizza station is still «Próximamente»). Puerto Rico dates.
   // The inline pre-paint script in index.html applies the same rule before the first paint; keep the two in step.
@@ -529,7 +607,8 @@
   // '0' = this device last found no pizza to order (every pizza «No» in the sheet): the pre-paint script in index.html then starts with the
   // ad hidden instead of flashing it. '1' (or nothing, a first visit) = start with it shown.
   const PIZZA_FLAG = 'tfc-pizza-ad';
-  // Shows/hides the ad (static markup in index.html) and refreshes its live bits; `slim` = the Friday-promo banner is on. Returns whether it shows.
+  // Shows/hides the ad (static markup in index.html) and refreshes its live bits; `slim` = a bigger banner (weekly promo or price drop) is on
+  // above it. Returns whether it shows.
   function pizzaAd(slim) {
     const el = document.querySelector('[data-pizza-ad]');
     if (!el) return false;
@@ -554,27 +633,37 @@
     return true;
   }
 
-  // One big banner at the top of the home page: the Friday promo on its days, otherwise the pizza ad while it runs, otherwise the catering
-  // ad. The others become slim strips under it. The catering ad runs every day (config.cateringAd).
+  // One big banner at the top of the home page, in this order: a weekly promo on its days (none since 2026-11-30), the price drop while it
+  // runs (config.priceDrop), the pizza ad, the catering ad. The others become slim strips under it. The catering ad runs every day
+  // (config.cateringAd). The inline pre-paint script in index.html applies the same order before the first paint; keep the two in step.
   function topBanners() {
     const promo = promoBanner();
-    const pizza = pizzaAd(promo);
+    const drop = dropAd(promo);
+    const pizza = pizzaAd(promo || drop);
     const ad = document.querySelector('[data-catering-ad]');
     if (!ad) return;
     ad.hidden = C.cateringAd === false;
-    ad.classList.toggle('is-slim', promo || pizza);
+    ad.classList.toggle('is-slim', promo || drop || pizza);
   }
   document.addEventListener('tfc:lang', topBanners);
   document.addEventListener('tfc:prices', topBanners);
-  // A page left open past last call (or over midnight) flips the banners (Friday promo, pizza-ad dates) and the menu prices when the phone comes back.
+  // A page left open past last call (or over midnight) flips the banners (weekly promo, price-drop and pizza-ad dates) and the menu prices
+  // and «Nuevo precio» tags when the phone comes back.
   let liveKey = liveIso();
   let dayKey = todayPR(); // a new Puerto Rico day: re-draw the hours lines (the «Cerrado: …» closures move with the date)
-  const resync = () => { topBanners(); const d = todayPR(); if (d !== dayKey) { dayKey = d; bindConfig(); } const k = liveIso(); if (k !== liveKey) { liveKey = k; renderMenu(); } };
+  let dropKey = TFC.dropOn(); // the price-drop dates started or ended: re-draw the menus (forms.js listens to 'tfc:drop' for the order picker)
+  const resync = () => {
+    topBanners();
+    const d = todayPR(); if (d !== dayKey) { dayKey = d; bindConfig(); }
+    const k = liveIso(), dk = TFC.dropOn(), dropFlip = dk !== dropKey;
+    if (dropFlip) { dropKey = dk; document.dispatchEvent(new CustomEvent('tfc:drop')); }
+    if (k !== liveKey || dropFlip) { liveKey = k; renderMenu(); }
+  };
   document.addEventListener('visibilitychange', () => { if (!document.hidden) resync(); });
   window.addEventListener('pageshow', (e) => { if (e.persisted) resync(); });
   // A tab left in front (a desk computer) still flips at Friday's last call and at midnight: re-check once a minute. Cheap: the banner
   // only redraws when its state changed, the menu only when the live promo date did.
-  if (document.querySelector('[data-promo-banner], [data-pizza-ad], [data-menu]')) setInterval(() => { if (!document.hidden) resync(); }, 60000);
+  if (document.querySelector('[data-promo-banner], [data-drop-ad], [data-pizza-ad], [data-menu]')) setInterval(() => { if (!document.hidden) resync(); }, 60000);
 
   // ---------- boot ----------
   header();

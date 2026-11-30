@@ -62,7 +62,7 @@ window.TFC_EN = {
   'dp.badge': 'New prices',
   'dp.kicker': 'We heard you!',
   'dp.title': 'Lower prices',
-  'dp.sub': 'Starting today and every day, so eating well costs you less.',
+  'dp.sub': 'Every day, so eating well costs you less.',
   'dp.cta': 'Order now →',
   'dp.menu': 'See the menu with the new prices',
   // home catering ad (top banner / slim strip)

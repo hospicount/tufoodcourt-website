@@ -131,27 +131,33 @@
   }
 
   // ---------- sending ----------
-  // Once an order has left the phone, the customer always ends on the confirmation screen with its number (owner, 2026-12-01).
+  // The customer ends on «¡Pedido confirmado!» with its number, and is never asked to send an order again (owner, 2026-12-01).
   // Before, a slow FormSubmit answer (24–40 s on bad days) or a phone that dropped the waiting request ended in «no pudimos
   // confirmar / NO se envió, intenta de nuevo», and one customer sent the same order five times although the first had arrived.
-  //  • FormSubmit says yes → confirmation. Still no answer CONFIRM_MS after a request left → confirmation too: slow is not failed,
-  //    and the request keeps going behind the confirmation screen.
-  //  • A failure that means the order never left the phone (no signal, a refused connection) or that the server said «not now»
-  //    (a bot-check page, 502/503, 429) is retried on its own with the same Referencia, marked «Reintento automático». The button
-  //    says so; nobody is asked to send it again.
-  //  • A failure after which the order may well have arrived (our 2-minute limit, a connection that died after a few seconds, a
-  //    504/524 from the proxy) is NOT retried (it would arrive twice) and counts as sent.
-  //  • Only a sure «no» shows a message: FormSubmit's `success:false`, or still nothing after all the tries. It asks to call (or to
-  //    send the email that is already written), never to «intentar de nuevo».
-  const CONFIRM_MS = 6000;   // how long a request may be on its way before the customer sees the confirmation anyway
-  const ATTEMPT_MS = 120000; // one request may run this long (behind the confirmation screen)
-  const LATE_FAIL_MS = 3000; // a connection that dies after this long probably delivered the order: not retried
-  const NET_WAITS = [1500, 3000, 5000, 8000, 12000, 20000, 30000, 30000, 30000, 30000, 30000, 30000]; // ≈ 4 min for a phone without signal
-  const HTTP_TRIES = 3;      // a server that answers «not now» gets this many tries in all
+  //  • FormSubmit says yes → confirmation (usually in a few seconds).
+  //  • Still no answer CONFIRM_MS after a request left → confirmation too: slow is not failed. CONFIRM_MS is longer than Cloudflare
+  //    takes to give up on an unreachable FormSubmit (its 522, ~19 s, which the page only sees as a failed connection: Cloudflare's
+  //    error pages carry no CORS headers), so on an outage day nobody is shown a confirmation for an order that never arrived.
+  //    The request keeps going behind the confirmation: the panel says so (✓ when it lands) and holds its links until it ends.
+  //  • A failed connection is retried on its own, same Referencia, marked «Reintento automático» (MAX_SENDS sends in all, so a
+  //    request FormSubmit did process but whose answer got lost arrives at most a few times, all with the same number). With no
+  //    signal (navigator.onLine false) nothing is sent: it waits for the signal, up to OFFLINE_MS.
+  //  • What may well have arrived is NOT resent and counts as sent: our 2-minute limit, a failed connection after PROXY_GAVE_UP_MS
+  //    (Cloudflare's 524: FormSubmit had it and was still working on it), a 500/504/524, a 200 that is not FormSubmit's JSON.
+  //  • Only a sure «no» shows a message: FormSubmit's `success:false`, or nothing got through. It asks to call (or to send the email
+  //    that is already written), never to «intentar de nuevo». If it comes after the confirmation, the panel turns into that message.
+  const CONFIRM_MS = 25000;        // a request on its way this long → confirmation anyway
+  const SLOW_MS = 5000;            // then the button says «no cierres esta página»
+  const ATTEMPT_MS = 120000;       // one request may run this long
+  const PROXY_GAVE_UP_MS = 90000;  // a failed connection this late is Cloudflare's 524 (~100 s): probably delivered
+  const MAX_SENDS = 4;             // sends of one order in all (1 + 3 automatic retries)
+  const RETRY_WAITS = [1500, 3000, 5000];
+  const OFFLINE_MS = 4 * 60 * 1000; // how long to wait for a phone without signal
+  const OFFLINE_POLL_MS = 5000;
 
   // One request. A failure carries `detail` (short and translated: shown in small print and in the fallback email, so a customer's
   // screenshot tells us what went wrong) and its kind: `final` (FormSubmit said no), `maybeSent` (it may have arrived: never
-  // resent), `http` (the server answered «not now») or none of them (it never left the phone).
+  // resent), `offline` (the phone has no signal) or none of them (it did not get through: retried).
   // (Not named `code`: a DOMException such as the timeout's AbortError already has a numeric, read-only `code`.)
   async function postOnce(payload, timeoutMs) {
     const t0 = Date.now();
@@ -174,10 +180,10 @@
       if (!res.ok) {
         const e = new Error('HTTP ' + res.status);
         e.detail = 'HTTP ' + res.status;
-        if (res.status === 504 || res.status === 524) e.maybeSent = true; else e.http = true; // the proxy gave up waiting: FormSubmit may still have sent it
+        if ([500, 504, 524].includes(res.status)) e.maybeSent = true; // FormSubmit (or the proxy waiting for it) may still have sent it
         throw e;
       }
-      if (String(data.success) !== 'true') { const e = new Error('unexpected answer'); e.detail = L('respuesta inesperada del servicio', 'unexpected answer from the service'); e.http = true; throw e; }
+      if (String(data.success) !== 'true') { const e = new Error('unexpected answer'); e.detail = L('respuesta inesperada del servicio', 'unexpected answer from the service'); e.maybeSent = true; throw e; }
       return data;
     } catch (err) {
       if (err && err.detail) throw err;
@@ -185,33 +191,51 @@
       if (err && err.name === 'AbortError') { e.detail = L('el servicio tardó demasiado', 'the service took too long'); e.maybeSent = true; }
       else {
         e.detail = L('sin conexión con el servicio', 'no connection to the service');
-        if (Date.now() - t0 >= LATE_FAIL_MS && navigator.onLine !== false) e.maybeSent = true; // it was on its way for a while: probably delivered
+        if (navigator.onLine === false) e.offline = true;
+        else if (Date.now() - t0 >= PROXY_GAVE_UP_MS) e.maybeSent = true;
       }
       throw e;
     } finally { clearTimeout(timer); }
   }
-  // Sends until it is in or there is a sure «no». hooks.attempt() = a request is leaving; hooks.wait(err) = it failed without being
-  // delivered and another try comes soon. Resolves {ok} (FormSubmit said yes), {maybe: err} (no clear answer: counts as sent) or
-  // {fail: err} (rejected, or nothing got through after all the tries).
+  const offlineErr = () => { const e = new Error('offline'); e.offline = true; e.detail = L('el teléfono no tiene señal', 'the phone has no signal'); return e; };
+  // Sends until it is in or there is a sure «no». hooks.attempt() = a request is leaving; hooks.wait(err) = it did not get through
+  // and another try comes soon (or the phone has no signal); hooks.stop() = true when the customer chose to call instead.
+  // Resolves {ok} (FormSubmit said yes), {maybe: err} (no clear answer: counts as sent) or {fail: err} (a sure «no»).
   function deliver(payload, hooks) {
     return new Promise((resolve) => {
-      let tries = 0, httpFails = 0, wake = null;
+      const t0 = Date.now();
+      let sends = 0, wake = null, last = null;
       const kick = () => { if (wake) wake(); };
-      window.addEventListener('online', kick); // the phone got its signal back: try now instead of waiting out the pause
+      window.addEventListener('online', kick); // the signal is back: try now instead of waiting out the pause
       const end = (r) => { window.removeEventListener('online', kick); resolve(r); };
+      const pause = (ms) => new Promise((r) => { wake = r; setTimeout(r, ms); }).then(() => { wake = null; });
+      const stopped = () => { const e = new Error('stopped'); e.stopped = true; e.detail = ''; return e; };
       (async () => {
         for (;;) {
-          const body = tries ? { ...payload, 'Reintento automático': `intento ${tries + 1} desde el mismo teléfono: si te llega dos veces con la misma Referencia, es el mismo pedido` } : payload;
+          if (hooks.stop()) return end({ fail: stopped() });
+          if (navigator.onLine === false) { // no signal: nothing can leave, so don't spend a try on it
+            if (Date.now() - t0 >= OFFLINE_MS) return end({ fail: last && !last.offline ? last : offlineErr() });
+            hooks.wait(offlineErr());
+            await pause(OFFLINE_POLL_MS);
+            continue;
+          }
+          const body = sends ? { ...payload, 'Reintento automático': `envío ${sends + 1} del mismo pedido (la conexión falló): si te llega más de una vez con la misma Referencia, es el mismo pedido` } : payload;
+          sends += 1;
           hooks.attempt();
           try { await postOnce(body, ATTEMPT_MS); return end({ ok: true }); } catch (err) {
             if (err.final) return end({ fail: err });
             if (err.maybeSent) return end({ maybe: err });
-            if (err.http) httpFails += 1;
-            if (httpFails >= HTTP_TRIES || tries >= NET_WAITS.length) return end({ fail: err });
+            last = err;
+            if (err.offline) { // the signal went while it was leaving: this one doesn't count; wait for the signal
+              sends -= 1;
+              if (Date.now() - t0 >= OFFLINE_MS) return end({ fail: err });
+              hooks.wait(err);
+              await pause(OFFLINE_POLL_MS);
+              continue;
+            }
+            if (sends >= MAX_SENDS) return end({ fail: err });
             hooks.wait(err);
-            await new Promise((r) => { wake = r; setTimeout(r, NET_WAITS[tries]); });
-            wake = null;
-            tries += 1;
+            await pause(RETRY_WAITS[sends - 1] || RETRY_WAITS[RETRY_WAITS.length - 1]);
           }
         }
       })();
@@ -222,6 +246,8 @@
     const done = document.querySelector('[data-form-done]');
     form.hidden = true;
     done.hidden = false;
+    done.classList.remove('is-late');
+    done.querySelectorAll('[data-late]').forEach((p) => p.remove());
     done.querySelector('[data-ref]').textContent = ref;
     const s = done.querySelector('[data-summary]');
     if (s) s.innerHTML = summaryHtml || '';
@@ -230,60 +256,57 @@
     done.focus({ preventScroll: true }); // a plain focus() re-centres the panel and hides the check mark under the header
   }
   // The messages of a send that did not end on the confirmation screen (see deliver). `kind`: 'wait' (still trying on its own),
-  // 'late' (a sure «no» that came after the confirmation was already on screen) or nothing (a sure «no»). Never «intenta de nuevo»:
-  // the phone first, then the email that is already written (only for a sure «no»; while it is still trying, a second copy could
-  // arrive on top of the automatic one).
+  // 'late' (a sure «no» after the confirmation was already on screen) or nothing (a sure «no»). Never «intenta de nuevo»: the
+  // phone first, then the email that is already written (only for a sure «no»: while it is still trying, a second copy could
+  // arrive on top of the automatic one). Tapping the phone in the 'wait' message stops the automatic sending (data-stop-send).
   function problemHtml(built, err, kind) {
     const detail = err && err.detail;
+    const fem = !!(built && (built.addon || built.what === 'solicitud')); // adición, solicitud
     const what = built && built.addon ? L('adición', 'addition') : built && built.what === 'solicitud' ? L('solicitud', 'request') : L('pedido', 'order');
-    const ref = built ? built.payload.Referencia : '';
+    const lo = fem ? 'la' : 'lo';
+    const ref = built ? esc(built.payload.Referencia) : '';
     const telHref = C.phone ? esc(C.phone.replace(/[^+\d]/g, '')) : '';
-    const tel = C.phone ? `<a href="tel:${telHref}">${esc(C.phone)}</a>` : '';
+    const tel = C.phone ? `<a href="tel:${telHref}"${kind === 'wait' ? ' data-stop-send' : ''}>${esc(C.phone)}</a>` : '';
     const call = tel ? L(`Llámanos al ${tel}`, `Call us at ${tel}`) : L('Llámanos', 'Call us');
+    const withRef = ref ? L(` (número ${ref})`, ` (number ${ref})`) : '';
     const note = detail ? `<br><small>${L('Detalle técnico', 'Technical detail')}: ${esc(detail)}</small>` : '';
     if (kind === 'wait') {
-      return err && err.http
-        ? L(`<strong>El sistema de pedidos no responde ahora mismo.</strong> Seguimos intentando solos: no cierres esta página. ¿Prisa? ${call}.`,
-            `<strong>The ordering system is not answering right now.</strong> We keep trying on our own: keep this page open. In a hurry? ${call}.`)
-        : L(`<strong>Tu teléfono perdió la conexión.</strong> Tu ${what} se envía solo en cuanto vuelva la señal: no cierres esta página. ¿Prisa? ${call}.`,
-            `<strong>Your phone lost its connection.</strong> Your ${what} goes out on its own as soon as the signal is back: keep this page open. In a hurry? ${call}.`);
+      return err && err.offline
+        ? L(`<strong>Tu teléfono no tiene señal.</strong> Tu ${what} sale automáticamente en cuanto vuelva: no cierres esta página. ¿Prisa? ${call}${withRef}.`,
+            `<strong>Your phone has no signal.</strong> Your ${what} goes out automatically as soon as it's back: keep this page open. In a hurry? ${call}${withRef}.`)
+        : L(`<strong>No logramos conectar con el sistema de pedidos.</strong> Seguimos intentando automáticamente: no cierres esta página. ¿Prisa? ${call}${withRef}.`,
+            `<strong>We can't reach the ordering system.</strong> We keep trying automatically: keep this page open. In a hurry? ${call}${withRef}.`);
+    }
+    if (err && err.stopped) {
+      return L(`<strong>Dejamos de enviar tu ${what} desde la página.</strong> ${call}${withRef} y ${lo} tomamos por teléfono.`,
+        `<strong>We stopped sending your ${what} from the page.</strong> ${call}${withRef} and we'll take it by phone.`);
     }
     const body = (built ? built.plain : '') + (detail ? `\n\n[${L('Error al enviar desde la página', 'Error sending from the page')}: ${detail}]` : '');
     const subject = built ? built.payload._subject : 'Tu Food Court';
     const mail = `mailto:${esc(C.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
     const email = built ? L(`, o <a href="${mail}">mándanos el email</a> que ya va escrito con todo`, `, or <a href="${mail}">send us the email</a> that is already written with everything`) : '';
     if (kind === 'late') {
-      return L(`<strong>Importante:</strong> al final el sistema de pedidos no aceptó tu ${what} ${esc(ref)}. ${call} y lo tomamos por teléfono${email}.${note}`,
-        `<strong>Important:</strong> in the end the ordering system did not accept your ${what} ${esc(ref)}. ${call} and we'll take it by phone${email}.${note}`);
+      return L(`<strong>Tu ${what} ${ref} no llegó a la cocina:</strong> al final el sistema de pedidos no ${lo} recibió. ${call} y ${lo} tomamos por teléfono${email}.${note}`,
+        `<strong>Your ${what} ${ref} did not reach the kitchen:</strong> in the end the ordering system did not get it. ${call} and we'll take it by phone${email}.${note}`);
     }
     if (err && err.final) {
-      return L(`<strong>El sistema de pedidos no aceptó tu ${what}.</strong> ${call} y lo tomamos por teléfono${email}.${note}`,
+      return L(`<strong>El sistema de pedidos no aceptó tu ${what}.</strong> ${call} y ${lo} tomamos por teléfono${email}.${note}`,
         `<strong>The ordering system did not accept your ${what}.</strong> ${call} and we'll take it by phone${email}.${note}`);
     }
-    return err && err.http
-      ? L(`<strong>Tu ${what} no salió: el sistema de pedidos no responde.</strong> ${call}${email}.${note}`,
-          `<strong>Your ${what} did not go out: the ordering system is not answering.</strong> ${call}${email}.${note}`)
-      : L(`<strong>Tu ${what} no salió: tu teléfono no tiene conexión.</strong> ${call}${built ? L(`, o cuando tengas señal <a href="${mail}">mándanos el email</a> que ya va escrito con todo`, `, or once you have signal <a href="${mail}">send us the email</a> that is already written with everything`) : ''}.${note}`,
-          `<strong>Your ${what} did not go out: your phone has no connection.</strong> ${call}${built ? `, or once you have signal <a href="${mail}">send us the email</a> that is already written with everything` : ''}.${note}`);
+    return err && err.offline
+      ? L(`<strong>Tu ${what} no salió: tu teléfono no tiene señal.</strong> ${call}${built ? L(`, o cuando tengas señal <a href="${mail}">mándanos el email</a> que ya va escrito con todo`, '') : ''}.${note}`,
+          `<strong>Your ${what} did not go out: your phone has no signal.</strong> ${call}${built ? `, or once you have signal <a href="${mail}">send us the email</a> that is already written with everything` : ''}.${note}`)
+      : L(`<strong>Tu ${what} no salió: no logramos conectar con el sistema de pedidos.</strong> ${call} y ${lo} tomamos por teléfono${email}.${note}`,
+          `<strong>Your ${what} did not go out: we couldn't reach the ordering system.</strong> ${call} and we'll take it by phone${email}.${note}`);
   }
   function showProblem(form, built, err, kind, quiet) {
     const box = form.querySelector('[data-form-error]');
+    box.classList.remove('is-info');
     box.hidden = false;
     box.innerHTML = problemHtml(built, err, kind);
     if (quiet) return; // the same «still trying» message again: don't yank the page around
     box.scrollIntoView(scrollOpts());
     box.focus();
-  }
-  // A sure «no» that arrives after the confirmation is on screen (rare: FormSubmit answering `success:false` after CONFIRM_MS).
-  // It goes on the confirmation panel, and on the form too if the customer is already adding something.
-  function showLate(form, built, err) {
-    const done = document.querySelector('[data-form-done]');
-    const p = document.createElement('p');
-    p.className = 'form-error';
-    p.setAttribute('role', 'alert');
-    p.innerHTML = problemHtml(built, err, 'late');
-    done.querySelector('[data-ref]').after(p);
-    if (!form.hidden) showProblem(form, built, err, 'late');
   }
 
   function fields(form) {
@@ -314,11 +337,47 @@
     form.addEventListener('input', clearFixed);
     form.addEventListener('change', clearFixed);
 
+    // Sends still on their way behind the confirmation panel (after CONFIRM_MS). While there are any, the panel says so, its links
+    // wait for them (the page must stay open for the request to finish) and closing the tab asks first where the browser allows it.
+    const done = document.querySelector('[data-form-done]');
+    const behind = new Set();
+    let leaveTo = '';
+    const status = document.createElement('p');
+    status.className = 'send-status';
+    status.setAttribute('role', 'status');
+    status.hidden = true;
+    done.querySelector('[data-ref]').after(status);
+    const holdUnload = (e) => { e.preventDefault(); e.returnValue = ''; };
+    function syncBehind(justLanded) {
+      if (behind.size) {
+        status.hidden = false;
+        status.textContent = leaveTo ? L('Un momento: terminando de enviar tu pedido a la cocina…', 'One moment: finishing sending your order to the kitchen…')
+          : L('Terminando de enviarlo a la cocina… no cierres esta página.', 'Finishing sending it to the kitchen… keep this page open.');
+        window.addEventListener('beforeunload', holdUnload);
+        return;
+      }
+      window.removeEventListener('beforeunload', holdUnload);
+      if (justLanded) { status.hidden = false; status.textContent = L('✓ Ya llegó a la cocina.', '✓ It reached the kitchen.'); } else status.hidden = true;
+      if (leaveTo) { const to = leaveTo; leaveTo = ''; location.href = to; }
+    }
+    done.addEventListener('click', (e) => {
+      const a = e.target.closest('a[href]');
+      if (!a || !behind.size || /^(tel|mailto):/i.test(a.getAttribute('href'))) return;
+      e.preventDefault(); // leaving now would cut the request off: go once it has landed
+      leaveTo = a.href;
+      syncBehind();
+    });
+    // «Llámanos» in the «still trying» message: the customer will order by phone, so stop sending it from here.
+    let stopAsked = false;
+    form.querySelector('[data-form-error]').addEventListener('click', (e) => { if (e.target.closest('[data-stop-send]')) stopAsked = true; });
+
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const btn = form.querySelector('[type=submit]');
       if (btn.disabled) return; // a send is already on its way (Enter in a field still submits a form whose button is disabled)
-      form.querySelector('[data-form-error]').hidden = true;
+      const box = form.querySelector('[data-form-error]');
+      box.hidden = true;
+      box.classList.remove('is-info');
       const okFields = validate(form);
       const okExtra = build.check ? build.check(okFields) : true;
       if (!okFields || !okExtra) return;
@@ -333,35 +392,65 @@
       const unlock = () => { lock(false); btn.innerHTML = label; };
       lock(true);
       btn.textContent = L('Enviando…', 'Sending…');
+      stopAsked = false;
       const t0 = Date.now();
-      let confirmed = false, timer = null, waitShown = false;
+      const key = {};
+      let confirmed = false, timer = null, waitShown = false, lastErr = null, waiting = false;
+      const sending = () => (Date.now() - t0 >= SLOW_MS ? L('Enviando… no cierres esta página', 'Sending… keep this page open') : L('Enviando…', 'Sending…'));
+      const slowTimer = setTimeout(() => { if (!confirmed && !waiting) btn.textContent = sending(); }, SLOW_MS);
+      const showWait = () => { if (confirmed || !lastErr) return; showProblem(form, built, lastErr, 'wait', waitShown); waitShown = true; };
+      const noteTimer = setTimeout(showWait, CONFIRM_MS); // a try already failed and still no confirmation: say why it takes long
       const confirmOrder = () => { // outside any try: a hiccup while tidying up must never turn a sent order into an error message
         if (confirmed) return;
         confirmed = true;
-        clearTimeout(timer);
+        clearTimeout(timer); clearTimeout(slowTimer); clearTimeout(noteTimer);
         unlock();
         try { if (build.after) build.after(built); } catch (err) { /* storage unavailable */ }
         forgetRefs();
         showDone(form, built.payload.Referencia, built.summaryHtml);
-        document.querySelector('[data-form-done]').classList.toggle('is-addon', !!built.addon);
+        done.classList.toggle('is-addon', !!built.addon);
       };
       const r = await deliver(built.payload, {
         attempt() {
+          waiting = false;
           clearTimeout(timer);
           if (confirmed) return;
-          if (waitShown) btn.textContent = L('Enviando…', 'Sending…');
-          timer = setTimeout(confirmOrder, CONFIRM_MS);
+          btn.textContent = sending();
+          timer = setTimeout(() => { behind.add(key); confirmOrder(); syncBehind(); }, CONFIRM_MS);
         },
         wait(err) {
+          waiting = true;
           clearTimeout(timer);
+          lastErr = err;
           if (confirmed) return;
-          btn.textContent = navigator.onLine === false ? L('Sin señal… esperando para enviar', 'No signal… waiting to send') : L('Reconectando…', 'Reconnecting…');
-          if (Date.now() - t0 >= CONFIRM_MS) { showProblem(form, built, err, 'wait', waitShown); waitShown = true; }
+          btn.textContent = err.offline ? L('Sin señal… esperando para enviar', 'No signal… waiting to send') : L('Reconectando…', 'Reconnecting…');
+          if (err.offline || Date.now() - t0 >= CONFIRM_MS) showWait(); // no signal is certain: say it at once
         },
+        stop: () => stopAsked && !confirmed,
       });
-      clearTimeout(timer);
-      if (r.ok || r.maybe) { confirmOrder(); return; }
-      if (confirmed) { showLate(form, built, r.fail); return; }
+      clearTimeout(timer); clearTimeout(slowTimer); clearTimeout(noteTimer);
+      const wasBehind = behind.delete(key);
+      if (r.ok || r.maybe) {
+        try { if (build.delivered) build.delivered(built); } catch (err) { /* storage unavailable */ }
+        if (!confirmed) confirmOrder();
+        syncBehind(wasBehind && r.ok);
+        return;
+      }
+      if (confirmed) { // a sure «no» after the confirmation was on screen: the panel becomes that message
+        leaveTo = '';
+        syncBehind();
+        done.classList.add('is-late');
+        const p = document.createElement('p');
+        p.className = 'form-error';
+        p.dataset.late = '';
+        p.setAttribute('role', 'alert');
+        p.tabIndex = -1;
+        p.innerHTML = problemHtml(built, r.fail, 'late');
+        done.querySelector('[data-ref]').after(p);
+        if (!form.hidden) showProblem(form, built, r.fail, 'late'); // already adding something: say it there too
+        else { p.scrollIntoView(scrollOpts()); p.focus({ preventScroll: true }); }
+        return;
+      }
       unlock();
       showProblem(form, built, r.fail);
     });
@@ -395,6 +484,7 @@
     const sent = { ref: '', f: null, adds: 0, tried: false, tryKey: '', start: null, asap: false };
     let adding = false;
     let resent = '';       // the same order again after a send that never reached the confirmation: it keeps that send's Referencia (see lastOrder)
+    let againOk = '';      // the order (its hash) the customer chose to send again as a separate order after the «ya está confirmado» notice
     // What was ordered, for and when (a hash: nothing personal is kept), to recognise the very same order sent twice.
     const orderSig = () => hash(JSON.stringify([isPickup(), form.querySelector('[name=fecha]').value, form.querySelector('[name=ventana]').value,
       cart.map((l) => [l.id, l.qty, optsText(l, true), l.note || ''])]));
@@ -1042,13 +1132,22 @@
           return false;
         }
         if (!adding && fieldsOk) {
-          const prev = lastOrder(orderSig());
-          if (prev && prev.done) { // the same order, already confirmed on this phone within the hour: almost surely sent twice by mistake
+          const sig = orderSig();
+          const prev = lastOrder(sig);
+          if (prev && prev.done && againOk !== sig) { // the same order already reached the kitchen from this phone within the hour: almost surely sent twice by mistake
             const mins = Math.max(1, Math.round((Date.now() - prev.t) / 60000));
-            if (!window.confirm(L(
-              `Este mismo pedido ya está confirmado (número ${prev.ref}, hace ${mins} min). No tienes que enviarlo otra vez.\n\n¿Quieres pedirlo OTRA VEZ, como un pedido aparte? (Se prepara dos veces.)`,
-              `This same order is already confirmed (number ${prev.ref}, ${mins} min ago). You don't need to send it again.\n\nDo you want to order it AGAIN, as a separate order? (It will be made twice.)`))) return false;
-          } else if (prev) resent = prev.ref; // its send never reached the confirmation (the page was reloaded or closed): same number
+            const box = form.querySelector('[data-form-error]');
+            box.classList.add('is-info');
+            box.hidden = false;
+            box.innerHTML = L(
+              `<strong>Este mismo pedido ya está confirmado</strong> (número ${esc(prev.ref)}, hace ${mins} min): no tienes que enviarlo otra vez. Si de verdad lo quieres otra vez, como un pedido aparte (se prepara dos veces), toca «Enviar pedido» de nuevo.`,
+              `<strong>This same order is already confirmed</strong> (number ${esc(prev.ref)}, ${mins} min ago): you don't need to send it again. If you really want it again, as a separate order (it will be made twice), tap “Send order” again.`);
+            box.scrollIntoView(scrollOpts());
+            box.focus();
+            againOk = sig;
+            return false;
+          }
+          if (prev && !prev.done) resent = prev.ref; // its send never got through (page reloaded or closed, or a sure «no»): same number
         }
         return true;
       },
@@ -1127,11 +1226,14 @@
         if (sig) keepLast({ sig, ref, t: Date.now(), done: false });
         return { payload, summaryHtml, plain: plainText(payload), f, addon: adding, start, asap: !adding && f.ventana === ASAP, sig };
       },
+      // FormSubmit took it (or may well have): only now does this phone remember the order as done (see lastOrder).
+      delivered(built) {
+        if (!built.addon) keepLast({ sig: built.sig, ref: built.payload.Referencia, t: Date.now(), done: true });
+      },
       after(built) {
         if (built.addon) { sent.adds += 1; sent.tried = false; } // «-A1», «-A2»… for several additions to the same order
         else {
           sent.ref = built.payload.Referencia; sent.f = built.f; sent.adds = 0; sent.tried = false; sent.start = built.start; sent.asap = built.asap;
-          keepLast({ sig: built.sig, ref: sent.ref, t: Date.now(), done: true });
         }
         endAddon();
         toast.hidden = true; clearTimeout(toastTimer); // the «Elegir opciones» toast must not stay over the confirmation

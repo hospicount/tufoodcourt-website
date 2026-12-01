@@ -76,8 +76,8 @@ window.TFC_MENU = [
       {
         title: { es: 'Almuerzo criollo', en: 'Criollo lunch' },
         note: {
-          es: 'Arma tu plato con lo que esté en la línea hoy: arroz, guiso y proteína del día. Escribe tu preferencia en la nota y te confirmamos lo disponible.',
-          en: 'Build your plate from today\'s line: rice, stew and protein of the day. Write your preference in the note and we confirm what\'s available.',
+          es: 'Arma tu plato con lo que esté en la línea hoy: arroz, guiso y proteína del día. Escribe tu preferencia en la nota; si algo no está disponible, te llamamos.',
+          en: 'Build your plate from today\'s line: rice, stew and protein of the day. Write your preference in the note; if something isn\'t available, we\'ll call you.',
         },
         items: [
           { id: 'cr-plato', name: 'Plato criollo del día', desc: { es: 'Arroz, guiso, proteína del día y bebida a tu elección', en: 'Rice, stew, protein of the day and a drink of your choice' }, orderable: true,

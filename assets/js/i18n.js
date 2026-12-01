@@ -15,7 +15,7 @@ window.TFC_EN_VALUES = {
   'Lo antes posible': 'As soon as possible',
   'Revoltillo con bacon o jamón': 'Scrambled eggs with bacon or ham', 'Tostada de aguacate': 'Avocado toast', 'Wrap cubano': 'Cuban wrap', 'Wrap de desayuno': 'Breakfast wrap',
   'Yogurt con granola': 'Yogurt with granola', 'Ensalada de frutas': 'Fruit salad', 'Avena': 'Oatmeal', 'Plato criollo del día': 'Criollo plate of the day', 'Sopa del día': 'Soup of the day',
-  'Arroz blanco': 'White rice', 'Arroz guisado del día': 'Seasoned rice of the day', 'Guiso del día': 'Stew of the day', 'Batata': 'Sweet potato', 'Queso': 'Cheese', 'Flan de guava y queso': 'Guava and cheese flan', 'Cielito Lindo con chips': 'Cielito Lindo with chips',
+  'Arroz blanco': 'White rice', 'Arroz guisado del día': 'Seasoned rice of the day', 'Guiso del día': 'Stew of the day', 'Batata': 'Sweet potato', 'Queso': 'Cheese', 'Flan de guava y queso': 'Guava and cheese flan', 'Bizcocho de zanahoria': 'Carrot Cake', 'Cielito Lindo con chips': 'Cielito Lindo with chips',
   // «Preparación» of dishes with `includes` (menu.js withIncludes): keep in step with its choices.
   'Con todo': 'Everything on it', 'Quitar algo': 'Leave something out',
   'Reunión / adiestramiento': 'Meeting / training', 'Celebración de staff': 'Staff celebration', 'Semana de reconocimiento': 'Appreciation week',

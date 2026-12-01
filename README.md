@@ -54,7 +54,7 @@ Cada solicitud trae un número de referencia (`TFC-D-aammdd-XXXX` delivery, `TFC
 3. En Squarespace DNS: **borrar primero los registros A / CNAME por defecto de Squarespace** (si quedan, Pages falla de forma intermitente y no emite el certificado), luego añadir registros `A` del apex a `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153` y `CNAME www → hospicount.github.io`. Activar "Enforce HTTPS" en Pages cuando valide el certificado (puede tardar hasta 24 h).
 
 ## Caché
-Los `<script>`/`<link>` llevan `?v=20261201a`. Cuando cambies cualquier archivo de `assets/js` (`config.js`, `menu.js`, `i18n.js`, `forms.js`, `site.js`, `prices.js`, `criollo.js`) o el CSS, sube ese número en los 7 HTML (buscar y reemplazar) para que los teléfonos que ya visitaron el sitio reciban la versión nueva de inmediato.
+Los `<script>`/`<link>` llevan `?v=20261201b`. Cuando cambies cualquier archivo de `assets/js` (`config.js`, `menu.js`, `i18n.js`, `forms.js`, `site.js`, `prices.js`, `criollo.js`) o el CSS, sube ese número en los 7 HTML (buscar y reemplazar) para que los teléfonos que ya visitaron el sitio reciban la versión nueva de inmediato.
 
 ## Vista previa local
 ```bash
@@ -122,6 +122,7 @@ Dueño, 2026-11-30 (aprobado): precios más bajos **todos los días** en ensalad
 | `ap-cielito` | | vacío (6 de `menu.js`) → **5** | $6.99 → $5.99 |
 | `po-tres-leches` | | 7 → **5** | $7.99 → $5.99 (sin etiqueta ni «antes»: nunca se vendió en línea) |
 | `po-choco` | | 8 → **6** | $8.99 → $6.99 |
+| `po-carrot` (fila nueva, 1 dic) | | vacío (8 de `menu.js`) → **6** | $8.99 → $6.99 (en el sitio se llama «Bizcocho de zanahoria»; en inglés «Carrot Cake») |
 | `pz-meat` | 10" | 14 → **13** | $14.99 → $13.99 |
 | `pz-meat` | 16" | 28 → **26** | $29.99 → $26.99 |
 

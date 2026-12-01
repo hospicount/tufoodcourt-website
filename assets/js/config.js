@@ -23,7 +23,7 @@ window.TFC_CONFIG = {
   // «No» in the «Precios» tab. Chicken nachos opened 2026-11-24 as the «Pollo» choice of the nachos.)
   comingSoon: [
     'catering-tacos',                           // the «Barra de tacos» option of the catering form stays disabled (the owner has not opened taco bars for catering)
-    'po-flan', 'po-tres-leches',                // desserts (available now: fruit salad, Choco Fudge Cake and Carrot Cake)
+    'po-flan', 'po-tres-leches',                // desserts (available now: fruit salad, Choco Fudge Cake and Bizcocho de zanahoria)
   ],
 
   // Opening hours — single source for the footer, the "Visítanos" card and the order time windows.
@@ -112,6 +112,7 @@ window.TFC_CONFIG = {
       // po-tres-leches (base 7 → 5) is NOT listed: it has been «Próximamente» (comingSoon) since it was added, so it never sold online at
       // $7.99 and must never show «antes $7.99». When it leaves comingSoon it simply shows $5.99 with no tag.
       'po-choco': 8.99,                                             // → $6.99 (base 6)
+      'po-carrot': 8.99,                                            // → $6.99 (base 6; owner 2026-12-01 — sold online at $8.99 since 2026-11-11 as «Carrot Cake»)
       'pz-meat|10"': 14.99, 'pz-meat|16"': 29.99,                   // → $13.99 / $26.99 (base 13 / 26)
     },
     // Lowered too, but the old price is never shown: the pizzas only opened on 2026-11-24 (owner: new price only, never «antes»).

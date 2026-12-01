@@ -251,7 +251,7 @@ window.TFC_MENU = [
           { id: 'po-flan', name: 'Flan de guava y queso', price: 6, orderable: true },
           { id: 'po-tres-leches', name: 'Tres leches', price: 5, orderable: true }, // owner, 2026-11-30: $5.99 (base 5, was 7); still «Próximamente» (comingSoon)
           { id: 'po-choco', name: 'Choco Fudge Cake', price: 6, orderable: true },      // owner, 2026-11-30: $6.99 (base 6, was 8)
-          { id: 'po-carrot', name: 'Carrot Cake', price: 8, orderable: true }, // added 2026-11-11 (owner: $8.99, base 8 with the site rule)
+          { id: 'po-carrot', name: 'Bizcocho de zanahoria', price: 6, orderable: true }, // added 2026-11-11 as «Carrot Cake» at $8.99 (base 8); owner, 2026-12-01: Spanish name (EN «Carrot Cake», i18n.js) and $6.99 (base 6), «Precios» row added
         ],
       },
     ],

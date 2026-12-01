@@ -162,16 +162,29 @@
   // One try. Resolves with FormSubmit's answer; a failure carries `detail` (short and translated: shown in small print and in the
   // fallback email, so a customer's screenshot tells us what went wrong), `uploaded` (the order had left the phone) and its kind:
   // `final` (FormSubmit said no), `maybeSent` (it may have arrived: never resent), `offline` (no signal) or none (retried).
-  function postOnce(payload, onUploaded) {
+  // `track` is filled for the caller: upAt = when the order left the phone, hiddenAt = when the page first went to the background
+  // during this try (a phone that switches apps cuts the connection then, but the page only hears of it when it comes back, so
+  // the time after hiddenAt doesn't count as «FormSubmit was working on it»).
+  function postOnce(payload, track, onUploaded) {
     return new Promise((resolve, reject) => {
-      const t0 = Date.now();
       let uploaded = false, settled = false, answered = false;
       const xhr = new XMLHttpRequest();
-      const finish = (fn, v) => { if (settled) return; settled = true; clearTimeout(upTimer); fn(v); };
+      const onHide = () => { if (document.hidden && !track.hiddenAt) track.hiddenAt = Date.now(); };
+      const onPageHide = () => { if (!track.hiddenAt) track.hiddenAt = Date.now(); };
+      document.addEventListener('visibilitychange', onHide);
+      window.addEventListener('pagehide', onPageHide);
+      const finish = (fn, v) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(upTimer);
+        document.removeEventListener('visibilitychange', onHide);
+        window.removeEventListener('pagehide', onPageHide);
+        fn(v);
+      };
       const err = (msg, detail) => { const e = new Error(msg); e.detail = detail; e.uploaded = uploaded; e.answered = answered; return e; };
       const lost = (timedOut) => { // no answer: a dropped or refused connection, our time limit, or a page closed under it
         const e = err(timedOut ? 'timeout' : 'network', timedOut ? L('el servicio tardó demasiado', 'the service took too long') : L('sin conexión con el servicio', 'no connection to the service'));
-        if (uploaded && (timedOut || Date.now() - t0 >= CONFIRM_MS)) e.maybeSent = true; // it left the phone and FormSubmit was working on it
+        if (uploaded && visibleOut(track) >= CONFIRM_MS) e.maybeSent = true; // out of the phone and in FormSubmit's hands for a while: the same rule as the confirmation
         else if (navigator.onLine === false) e.offline = true;
         finish(reject, e);
       };
@@ -179,7 +192,7 @@
       xhr.setRequestHeader('Content-Type', 'application/json');
       xhr.setRequestHeader('Accept', 'application/json');
       xhr.timeout = ATTEMPT_MS;
-      const out = () => { if (uploaded) return; uploaded = true; if (onUploaded) onUploaded(); };
+      const out = () => { if (uploaded) return; uploaded = true; track.upAt = Date.now(); if (onUploaded) onUploaded(); };
       xhr.upload.onload = out;
       xhr.upload.onprogress = (e) => { if (e && e.lengthComputable && e.total > 0 && e.loaded >= e.total) out(); };
       xhr.onload = () => {
@@ -206,8 +219,11 @@
       try { xhr.send(JSON.stringify(payload)); } catch (e) { lost(false); }
     });
   }
+  // How long a try's order has been out of the phone with the page in the foreground (0 if it has not left yet).
+  const visibleOut = (track) => (track && track.upAt ? (track.hiddenAt && track.hiddenAt > track.upAt ? track.hiddenAt : Date.now()) - track.upAt : 0);
   const offlineErr = () => { const e = new Error('offline'); e.offline = true; e.detail = L('el teléfono no tiene señal', 'the phone has no signal'); return e; };
-  // Tries until it is in or there is a sure «no». hooks.attempt(n) = try n is leaving; hooks.uploaded() = its order left the phone;
+  // Tries until it is in or there is a sure «no». hooks.attempt(track) = a try is leaving (see postOnce for `track`);
+  // hooks.uploaded() = its order left the phone;
   // hooks.wait(err) = it did not get through and another try comes soon (or the phone has no signal).
   // Resolves {ok} (FormSubmit said yes), {maybe: err} (it may well have arrived: counts as sent) or {fail: err} (a sure «no»;
   // err.uncertain when some try had left the phone and got no answer, so it may have arrived after all).
@@ -217,7 +233,7 @@
       let sends = 0, wake = null, anyOut = false;
       const kick = () => { if (wake) wake(); };
       window.addEventListener('online', kick); // the signal is back: try now instead of waiting out the pause
-      const end = (r) => { window.removeEventListener('online', kick); if (r.fail && anyOut && !r.fail.final) r.fail.uncertain = true; resolve(r); };
+      const end = (r) => { window.removeEventListener('online', kick); if (r.fail && anyOut) r.fail.uncertain = true; resolve(r); };
       const pause = (ms) => new Promise((r) => { wake = r; setTimeout(r, ms); }).then(() => { wake = null; });
       (async () => {
         for (;;) {
@@ -229,8 +245,9 @@
           }
           const body = sends ? { ...payload, 'Reintento automático': `intento ${sends + 1} del mismo pedido (falló la conexión): si te llega más de una vez con la misma Referencia, es el mismo pedido` } : payload;
           sends += 1;
-          hooks.attempt(sends);
-          try { await postOnce(body, hooks.uploaded); return end({ ok: true }); } catch (err) {
+          const track = { upAt: 0, hiddenAt: 0 };
+          hooks.attempt(track);
+          try { await postOnce(body, track, hooks.uploaded); return end({ ok: true }); } catch (err) {
             if (err.uploaded && !err.answered) anyOut = true; // it left the phone and no answer came back: it may have arrived
             if (err.final) return end({ fail: err });
             if (err.maybeSent) return end({ maybe: err });
@@ -373,7 +390,15 @@
           : L(`Terminando de enviar tu ${what} ${to}… no cierres esta página.`, `Finishing sending your ${what} to ${to}… keep this page open.`);
       } else if (landed) { status.hidden = false; status.textContent = L(`✓ Ya llegó ${words(landed).to}.`, `✓ It reached ${words(landed).to}.`); } else status.hidden = true;
     }
-    function go() { clearTimeout(leaveTimer); const to = leaveTo; leaveTo = ''; if (to) location.href = to; }
+    function go() {
+      clearTimeout(leaveTimer);
+      const to = leaveTo;
+      leaveTo = '';
+      renderStatus();
+      if (!to) return;
+      window.removeEventListener('beforeunload', holdUnload); // the customer chose to leave and already waited: no «Leave site?» on top
+      location.href = to;
+    }
     function setBehind(b) {
       behind = b;
       done.classList.toggle('is-sending', !!b);
@@ -381,7 +406,7 @@
       renderStatus();
     }
     document.addEventListener('click', (e) => { // any link on the page (header, footer, the panel's buttons) while it is still finishing
-      if (!behind || e.defaultPrevented) return;
+      if (!behind || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; // a new tab doesn't leave this page
       const a = e.target.closest && e.target.closest('a[href]');
       if (!a || a.target === '_blank' || /^(tel|mailto|#)/i.test(a.getAttribute('href')) || a.origin !== location.origin) return;
       e.preventDefault();
@@ -391,7 +416,20 @@
       clearTimeout(leaveTimer);
       leaveTimer = setTimeout(go, LEAVE_MAX_MS); // its order is already out of the phone: don't keep the customer waiting long
     }, true);
+    let busy = null; // while sending: () => the button's text now (re-rendered if the language changes mid-send)
+    let waitNote = null; // the «still trying» note on screen: [built, err, kind]
+    const btnEl = form.querySelector('[type=submit]');
+    // Put the button's own label back, translated: the language may have changed while it said «Enviando…».
+    function relabel(label) {
+      btnEl.innerHTML = label;
+      const en = window.TFC_EN || {};
+      [btnEl, ...btnEl.querySelectorAll('[data-i18n]')].forEach((x) => {
+        if (x.dataset.i18n && x.dataset.es !== undefined) x.innerHTML = TFC.lang() === 'en' && en[x.dataset.i18n] !== undefined ? en[x.dataset.i18n] : x.dataset.es;
+      });
+    }
     document.addEventListener('tfc:lang', () => {
+      if (busy) btnEl.textContent = busy();
+      if (waitNote && !form.querySelector('[data-form-error]').hidden) showProblem(form, waitNote[0], waitNote[1], waitNote[2], true);
       renderStatus();
       done.querySelectorAll('[data-late]').forEach((p, i) => { if (lates[i]) p.innerHTML = problemHtml(lates[i].built, lates[i].err, 'late'); });
     });
@@ -419,15 +457,17 @@
         form.querySelectorAll('[data-addon-cancel]').forEach((b) => { b.disabled = on; });
       };
       const label = btn.innerHTML;
-      const unlock = () => { lock(false); btn.innerHTML = label; };
+      const say = (f) => { busy = f; btn.textContent = f(); };
+      const unlock = () => { busy = null; waitNote = null; lock(false); relabel(label); };
       lock(true);
-      btn.textContent = L('Enviando…', 'Sending…');
       landed = null;
+      renderStatus(); // no «✓ Ya llegó» of the previous send on this one's confirmation
       const t0 = Date.now();
-      let confirmed = false, timer = null, waitShown = false, lastErr = null, waiting = false, out = false, tryStart = 0;
+      let confirmed = false, timer = null, waitShown = false, lastErr = null, waiting = false, out = false, cur = null;
       const sending = () => (Date.now() - t0 >= SLOW_MS ? L('Enviando… no cierres esta página', 'Sending… keep this page open') : L('Enviando…', 'Sending…'));
-      const slowTimer = setTimeout(() => { if (!confirmed && !waiting) btn.textContent = sending(); }, SLOW_MS);
-      const showWait = () => { if (confirmed || !waiting || !lastErr) return; showProblem(form, built, lastErr, 'wait', waitShown); waitShown = true; };
+      say(sending);
+      const slowTimer = setTimeout(() => { if (!confirmed && !waiting) say(sending); }, SLOW_MS);
+      const showWait = () => { if (confirmed || !waiting || !lastErr) return; waitNote = [built, lastErr, 'wait']; showProblem(form, built, lastErr, 'wait', waitShown); waitShown = true; };
       const noteTimer = setTimeout(showWait, CONFIRM_MS); // a try already failed and it is still waiting: say why it takes long
       const confirmOrder = () => { // outside any try: a hiccup while tidying up must never turn a sent order into an error message
         if (confirmed) return;
@@ -439,24 +479,32 @@
         showDone(form, built.payload.Referencia, built.summaryHtml);
         done.classList.toggle('is-addon', !!built.addon);
       };
-      // Out of the phone and CONFIRM_MS into the try with no answer yet: confirm, and let it finish behind the panel.
-      const confirmIfOut = () => { if (confirmed || !out || Date.now() - tryStart < CONFIRM_MS - 50) return; confirmOrder(); setBehind(built); };
+      // The order has been out of the phone for CONFIRM_MS (page in the foreground) with no answer yet: confirm, and let it finish
+      // behind the panel. Same clock and rule as postOnce's «may have arrived», so the two never disagree. If the page went to the
+      // background meanwhile, wait for the real outcome instead (the connection may have been cut while it was away).
+      const confirmIfOut = () => {
+        if (confirmed || !out || !cur) return;
+        if (cur.hiddenAt && cur.hiddenAt > cur.upAt) return;
+        const left = CONFIRM_MS - visibleOut(cur);
+        if (left > 0) { timer = setTimeout(confirmIfOut, left + 5); return; }
+        confirmOrder();
+        setBehind(built);
+      };
       const r = await deliver(built.payload, {
-        attempt() {
-          waiting = false; out = false; tryStart = Date.now();
+        attempt(track) {
+          waiting = false; out = false; cur = track;
           clearTimeout(timer);
           if (confirmed) return;
-          btn.textContent = sending();
-          if (waitShown) showProblem(form, built, null, 'sending', true); // the «no señal / no logramos conectar» note is old news now
-          timer = setTimeout(confirmIfOut, CONFIRM_MS);
+          say(sending);
+          if (waitShown) { waitNote = [built, null, 'sending']; showProblem(form, built, null, 'sending', true); } // the «no señal / no logramos conectar» note is old news now
         },
-        uploaded() { out = true; confirmIfOut(); },
+        uploaded() { out = true; clearTimeout(timer); timer = setTimeout(confirmIfOut, CONFIRM_MS); },
         wait(err) {
           waiting = true; out = false;
           clearTimeout(timer);
           lastErr = err;
           if (confirmed) return;
-          btn.textContent = err.offline ? L('Sin señal… esperando para enviar', 'No signal… waiting to send') : L('Reconectando…', 'Reconnecting…');
+          say(() => (err.offline ? L('Sin señal… esperando para enviar', 'No signal… waiting to send') : L('Reconectando…', 'Reconnecting…')));
           if (err.offline || Date.now() - t0 >= CONFIRM_MS) showWait(); // no signal is certain: say it at once
         },
       });

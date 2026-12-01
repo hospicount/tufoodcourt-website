@@ -69,6 +69,21 @@
   function refFor(prefix) { return pendingRefs[prefix] || (pendingRefs[prefix] = refCode(prefix)); }
   function forgetRefs() { Object.keys(pendingRefs).forEach((k) => { delete pendingRefs[k]; }); }
 
+  // The last delivery/pickup order sent from this phone: a hash of what was ordered (nothing personal), its Referencia, when, and
+  // whether it reached the confirmation. The very same order again within the hour asks first; one whose send never reached the
+  // confirmation (page reloaded or closed mid-send) goes again with the same Referencia, so two emails are obviously one order.
+  const LAST_KEY = 'tfc-last-order';
+  const LAST_MS = 60 * 60 * 1000;
+  function hash(s) { let h = 5381; for (let i = 0; i < s.length; i += 1) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+  function lastOrder(sig) {
+    try {
+      const o = JSON.parse(localStorage.getItem(LAST_KEY) || 'null');
+      const age = o ? Date.now() - o.t : -1;
+      return o && o.sig === sig && typeof o.ref === 'string' && age >= 0 && age < LAST_MS ? o : null;
+    } catch (e) { return null; }
+  }
+  function keepLast(o) { try { localStorage.setItem(LAST_KEY, JSON.stringify(o)); } catch (e) { /* storage unavailable */ } }
+
   // ---------- validation ----------
   function message(el) {
     const v = el.validity;
@@ -115,12 +130,33 @@
     return !firstBad;
   }
 
-  // One attempt against FormSubmit. Every failure carries a short, translated `detail` for the error box (and the fallback
-  // email), so a customer's screenshot tells us what went wrong; a clear "no" from the service is marked `final`.
-  // (Not named `code`: a DOMException such as the AbortError of the timeout already has a numeric, read-only `code`.)
+  // ---------- sending ----------
+  // Once an order has left the phone, the customer always ends on the confirmation screen with its number (owner, 2026-12-01).
+  // Before, a slow FormSubmit answer (24–40 s on bad days) or a phone that dropped the waiting request ended in «no pudimos
+  // confirmar / NO se envió, intenta de nuevo», and one customer sent the same order five times although the first had arrived.
+  //  • FormSubmit says yes → confirmation. Still no answer CONFIRM_MS after a request left → confirmation too: slow is not failed,
+  //    and the request keeps going behind the confirmation screen.
+  //  • A failure that means the order never left the phone (no signal, a refused connection) or that the server said «not now»
+  //    (a bot-check page, 502/503, 429) is retried on its own with the same Referencia, marked «Reintento automático». The button
+  //    says so; nobody is asked to send it again.
+  //  • A failure after which the order may well have arrived (our 2-minute limit, a connection that died after a few seconds, a
+  //    504/524 from the proxy) is NOT retried (it would arrive twice) and counts as sent.
+  //  • Only a sure «no» shows a message: FormSubmit's `success:false`, or still nothing after all the tries. It asks to call (or to
+  //    send the email that is already written), never to «intentar de nuevo».
+  const CONFIRM_MS = 6000;   // how long a request may be on its way before the customer sees the confirmation anyway
+  const ATTEMPT_MS = 120000; // one request may run this long (behind the confirmation screen)
+  const LATE_FAIL_MS = 3000; // a connection that dies after this long probably delivered the order: not retried
+  const NET_WAITS = [1500, 3000, 5000, 8000, 12000, 20000, 30000, 30000, 30000, 30000, 30000, 30000]; // ≈ 4 min for a phone without signal
+  const HTTP_TRIES = 3;      // a server that answers «not now» gets this many tries in all
+
+  // One request. A failure carries `detail` (short and translated: shown in small print and in the fallback email, so a customer's
+  // screenshot tells us what went wrong) and its kind: `final` (FormSubmit said no), `maybeSent` (it may have arrived: never
+  // resent), `http` (the server answered «not now») or none of them (it never left the phone).
+  // (Not named `code`: a DOMException such as the timeout's AbortError already has a numeric, read-only `code`.)
   async function postOnce(payload, timeoutMs) {
+    const t0 = Date.now();
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), timeoutMs); // hospital Wi-Fi and the service itself can be slow
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
       const res = await fetch('https://formsubmit.co/ajax/' + encodeURIComponent(C.formEmail), {
         method: 'POST',
@@ -135,36 +171,51 @@
         e.detail = L('rechazado por el servicio', 'rejected by the service') + (data.message ? ': ' + String(data.message).slice(0, 80) : '');
         throw e;
       }
-      // `maybeSent`: the service may have taken the order even though we got no clear answer (a 5xx, a page instead of JSON, a timeout).
-      if (!res.ok) { const e = new Error('HTTP ' + res.status); e.detail = 'HTTP ' + res.status; e.maybeSent = res.status >= 500; throw e; }
-      if (String(data.success) !== 'true') { const e = new Error('unexpected answer'); e.detail = L('respuesta inesperada del servicio', 'unexpected answer from the service'); e.maybeSent = true; throw e; }
+      if (!res.ok) {
+        const e = new Error('HTTP ' + res.status);
+        e.detail = 'HTTP ' + res.status;
+        if (res.status === 504 || res.status === 524) e.maybeSent = true; else e.http = true; // the proxy gave up waiting: FormSubmit may still have sent it
+        throw e;
+      }
+      if (String(data.success) !== 'true') { const e = new Error('unexpected answer'); e.detail = L('respuesta inesperada del servicio', 'unexpected answer from the service'); e.http = true; throw e; }
       return data;
     } catch (err) {
       if (err && err.detail) throw err;
       const e = new Error((err && err.message) || 'send failed'); // fetch's TypeError or the timeout's AbortError
-      if (err && err.name === 'AbortError') { e.detail = L('el servicio tardó demasiado', 'the service took too long'); e.timeout = true; e.maybeSent = true; }
-      else e.detail = L('sin conexión con el servicio', 'no connection to the service');
+      if (err && err.name === 'AbortError') { e.detail = L('el servicio tardó demasiado', 'the service took too long'); e.maybeSent = true; }
+      else {
+        e.detail = L('sin conexión con el servicio', 'no connection to the service');
+        if (Date.now() - t0 >= LATE_FAIL_MS && navigator.onLine !== false) e.maybeSent = true; // it was on its way for a while: probably delivered
+      }
       throw e;
     } finally { clearTimeout(timer); }
   }
-  // FormSubmit has taken 24–40 s to answer on bad days, so the first attempt waits up to 45 s. A quick failure (no network for a
-  // second, a bot-check page instead of JSON, a 5xx) gets one quiet retry with whatever is left of a 60 s total. After a TIMEOUT
-  // there is no retry: the first request may still be in flight or already delivered, and sending again would only create a
-  // duplicate; the customer sees the «puede que sí llegó» message instead. Either way both emails carry the same Referencia.
-  const FIRST_MS = 45000, TOTAL_MS = 60000, MIN_RETRY_MS = 8000;
-  async function send(payload, onRetry) {
-    const t0 = Date.now();
-    try { return await postOnce(payload, FIRST_MS); } catch (err) {
-      if (err.final || err.timeout) throw err;
-      await new Promise((r) => setTimeout(r, 1500));
-      const left = TOTAL_MS - (Date.now() - t0);
-      if (left < MIN_RETRY_MS) throw err;
-      if (onRetry) onRetry();
-      try { return await postOnce(payload, left); } catch (err2) {
-        if (err.maybeSent) err2.maybeSent = true; // e.g. HTTP 500 first, then no connection: the first one may still have gone through
-        throw err2;
-      }
-    }
+  // Sends until it is in or there is a sure «no». hooks.attempt() = a request is leaving; hooks.wait(err) = it failed without being
+  // delivered and another try comes soon. Resolves {ok} (FormSubmit said yes), {maybe: err} (no clear answer: counts as sent) or
+  // {fail: err} (rejected, or nothing got through after all the tries).
+  function deliver(payload, hooks) {
+    return new Promise((resolve) => {
+      let tries = 0, httpFails = 0, wake = null;
+      const kick = () => { if (wake) wake(); };
+      window.addEventListener('online', kick); // the phone got its signal back: try now instead of waiting out the pause
+      const end = (r) => { window.removeEventListener('online', kick); resolve(r); };
+      (async () => {
+        for (;;) {
+          const body = tries ? { ...payload, 'Reintento automático': `intento ${tries + 1} desde el mismo teléfono: si te llega dos veces con la misma Referencia, es el mismo pedido` } : payload;
+          hooks.attempt();
+          try { await postOnce(body, ATTEMPT_MS); return end({ ok: true }); } catch (err) {
+            if (err.final) return end({ fail: err });
+            if (err.maybeSent) return end({ maybe: err });
+            if (err.http) httpFails += 1;
+            if (httpFails >= HTTP_TRIES || tries >= NET_WAITS.length) return end({ fail: err });
+            hooks.wait(err);
+            await new Promise((r) => { wake = r; setTimeout(r, NET_WAITS[tries]); });
+            wake = null;
+            tries += 1;
+          }
+        }
+      })();
+    });
   }
 
   function showDone(form, ref, summaryHtml) {
@@ -178,31 +229,61 @@
     done.scrollIntoView(scrollOpts('start'));
     done.focus({ preventScroll: true }); // a plain focus() re-centres the panel and hides the check mark under the header
   }
-  // `err` is the failure from send(): `detail` is the short technical reason, `maybeSent` says the order may have arrived anyway.
-  function showError(form, mailBody, subject, err, ref, addon) {
+  // The messages of a send that did not end on the confirmation screen (see deliver). `kind`: 'wait' (still trying on its own),
+  // 'late' (a sure «no» that came after the confirmation was already on screen) or nothing (a sure «no»). Never «intenta de nuevo»:
+  // the phone first, then the email that is already written (only for a sure «no»; while it is still trying, a second copy could
+  // arrive on top of the automatic one).
+  function problemHtml(built, err, kind) {
     const detail = err && err.detail;
+    const what = built && built.addon ? L('adición', 'addition') : built && built.what === 'solicitud' ? L('solicitud', 'request') : L('pedido', 'order');
+    const ref = built ? built.payload.Referencia : '';
+    const telHref = C.phone ? esc(C.phone.replace(/[^+\d]/g, '')) : '';
+    const tel = C.phone ? `<a href="tel:${telHref}">${esc(C.phone)}</a>` : '';
+    const call = tel ? L(`Llámanos al ${tel}`, `Call us at ${tel}`) : L('Llámanos', 'Call us');
+    const note = detail ? `<br><small>${L('Detalle técnico', 'Technical detail')}: ${esc(detail)}</small>` : '';
+    if (kind === 'wait') {
+      return err && err.http
+        ? L(`<strong>El sistema de pedidos no responde ahora mismo.</strong> Seguimos intentando solos: no cierres esta página. ¿Prisa? ${call}.`,
+            `<strong>The ordering system is not answering right now.</strong> We keep trying on our own: keep this page open. In a hurry? ${call}.`)
+        : L(`<strong>Tu teléfono perdió la conexión.</strong> Tu ${what} se envía solo en cuanto vuelva la señal: no cierres esta página. ¿Prisa? ${call}.`,
+            `<strong>Your phone lost its connection.</strong> Your ${what} goes out on its own as soon as the signal is back: keep this page open. In a hurry? ${call}.`);
+    }
+    const body = (built ? built.plain : '') + (detail ? `\n\n[${L('Error al enviar desde la página', 'Error sending from the page')}: ${detail}]` : '');
+    const subject = built ? built.payload._subject : 'Tu Food Court';
+    const mail = `mailto:${esc(C.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    const email = built ? L(`, o <a href="${mail}">mándanos el email</a> que ya va escrito con todo`, `, or <a href="${mail}">send us the email</a> that is already written with everything`) : '';
+    if (kind === 'late') {
+      return L(`<strong>Importante:</strong> al final el sistema de pedidos no aceptó tu ${what} ${esc(ref)}. ${call} y lo tomamos por teléfono${email}.${note}`,
+        `<strong>Important:</strong> in the end the ordering system did not accept your ${what} ${esc(ref)}. ${call} and we'll take it by phone${email}.${note}`);
+    }
+    if (err && err.final) {
+      return L(`<strong>El sistema de pedidos no aceptó tu ${what}.</strong> ${call} y lo tomamos por teléfono${email}.${note}`,
+        `<strong>The ordering system did not accept your ${what}.</strong> ${call} and we'll take it by phone${email}.${note}`);
+    }
+    return err && err.http
+      ? L(`<strong>Tu ${what} no salió: el sistema de pedidos no responde.</strong> ${call}${email}.${note}`,
+          `<strong>Your ${what} did not go out: the ordering system is not answering.</strong> ${call}${email}.${note}`)
+      : L(`<strong>Tu ${what} no salió: tu teléfono no tiene conexión.</strong> ${call}${built ? L(`, o cuando tengas señal <a href="${mail}">mándanos el email</a> que ya va escrito con todo`, `, or once you have signal <a href="${mail}">send us the email</a> that is already written with everything`) : ''}.${note}`,
+          `<strong>Your ${what} did not go out: your phone has no connection.</strong> ${call}${built ? `, or once you have signal <a href="${mail}">send us the email</a> that is already written with everything` : ''}.${note}`);
+  }
+  function showProblem(form, built, err, kind, quiet) {
     const box = form.querySelector('[data-form-error]');
     box.hidden = false;
-    const body = mailBody + (detail ? `\n\n[${L('Error al enviar desde la página', 'Error sending from the page')}: ${detail}]` : '');
-    const mail = `mailto:${esc(C.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-    const tel = C.phone ? `<a href="tel:${esc(C.phone.replace(/[^+\d]/g, ''))}">${esc(C.phone)}</a>` : '';
-    const note = detail ? `<br><small>${L('Detalle técnico', 'Technical detail')}: ${esc(detail)}</small>` : '';
-    if (err && err.maybeSent) {
-      // No clear answer from the service: the order may well be in the owner's inbox. Say so, and point to the phone.
-      const call = tel ? L(`<a href="tel:${esc(C.phone.replace(/[^+\d]/g, ''))}">llámanos al ${esc(C.phone)}</a> para confirmar`, `<a href="tel:${esc(C.phone.replace(/[^+\d]/g, ''))}">call us at ${esc(C.phone)}</a> to check`) : '';
-      const refEs = ref ? ` Tu número de referencia: <strong>${esc(ref)}</strong>.` : '';
-      const refEn = ref ? ` Your reference number: <strong>${esc(ref)}</strong>.` : '';
-      box.innerHTML = L(
-        `<strong>No pudimos confirmar que tu ${addon ? 'adición' : 'solicitud'} se enviara.</strong> Puede que sí haya llegado.${refEs} Antes de enviarla otra vez, ${call ? call + ' o ' : ''}<a href="${mail}">envíala por email</a> (ya va escrita). Si la envías de nuevo no hay problema: lleva el mismo número de referencia y sabremos que es el mismo pedido.${note}`,
-        `<strong>We could not confirm that your ${addon ? 'addition' : 'request'} was sent.</strong> It may have arrived after all.${refEn} Before sending it again, ${call ? call + ' or ' : ''}<a href="${mail}">send it by email</a> (it is already filled in). Sending it again is fine: it carries the same reference number, so we will know it is the same order.${note}`);
-    } else {
-      const phone = tel ? L(` o llámanos al ${tel}`, ` or call us at ${tel}`) : '';
-      box.innerHTML = L(
-        `<strong>Tu ${addon ? 'adición' : 'solicitud'} NO se envió.</strong>${addon ? ' Tu pedido original sí llegó.' : ''} Intenta de nuevo en un momento. Si sigue fallando, <a href="${mail}">envíala por email</a> con un toque (ya va escrita)${phone}.${note}`,
-        `<strong>Your ${addon ? 'addition' : 'request'} was NOT sent.</strong>${addon ? ' Your original order did arrive.' : ''} Try again in a moment. If it still fails, <a href="${mail}">send it by email</a> with one tap (it is already filled in)${phone}.${note}`);
-    }
+    box.innerHTML = problemHtml(built, err, kind);
+    if (quiet) return; // the same «still trying» message again: don't yank the page around
     box.scrollIntoView(scrollOpts());
     box.focus();
+  }
+  // A sure «no» that arrives after the confirmation is on screen (rare: FormSubmit answering `success:false` after CONFIRM_MS).
+  // It goes on the confirmation panel, and on the form too if the customer is already adding something.
+  function showLate(form, built, err) {
+    const done = document.querySelector('[data-form-done]');
+    const p = document.createElement('p');
+    p.className = 'form-error';
+    p.setAttribute('role', 'alert');
+    p.innerHTML = problemHtml(built, err, 'late');
+    done.querySelector('[data-ref]').after(p);
+    if (!form.hidden) showProblem(form, built, err, 'late');
   }
 
   function fields(form) {
@@ -235,37 +316,54 @@
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
+      const btn = form.querySelector('[type=submit]');
+      if (btn.disabled) return; // a send is already on its way (Enter in a field still submits a form whose button is disabled)
       form.querySelector('[data-form-error]').hidden = true;
       const okFields = validate(form);
       const okExtra = build.check ? build.check(okFields) : true;
       if (!okFields || !okExtra) return;
-      const btn = form.querySelector('[type=submit]');
-      btn.disabled = true;
-      form.querySelectorAll('[data-addon-cancel]').forEach((b) => { b.disabled = true; });
-      btn.dataset.label = btn.innerHTML;
-      btn.textContent = L('Enviando…', 'Sending…');
-      let retrying = false;
-      const slow = setTimeout(() => { if (!retrying) btn.textContent = L('Sigue enviando… no cierres la página', 'Still sending… keep this page open'); }, 8000);
-      let built = null, sent = false;
-      try {
-        built = build.payload();
-        await send(built.payload, () => { retrying = true; btn.textContent = L('Reintentando…', 'Retrying…'); });
-        sent = true;
-      } catch (err) {
-        const e2 = built ? err : { detail: L('no se pudo preparar el pedido', 'the order could not be prepared') };
-        showError(form, built ? built.plain : '', built ? built.payload._subject : 'Tu Food Court', e2, built && built.payload.Referencia, built && built.addon);
-      } finally {
-        clearTimeout(slow);
-        btn.disabled = false;
-        form.querySelectorAll('[data-addon-cancel]').forEach((b) => { b.disabled = false; });
-        btn.innerHTML = btn.dataset.label;
+      let built;
+      try { built = build.payload(); } catch (err) {
+        showProblem(form, null, { final: true, detail: L('no se pudo preparar el pedido', 'the order could not be prepared') });
+        return;
       }
-      if (sent) { // outside the try: a hiccup while tidying up must never turn a delivered order into an error message
+      built.what = build.what;
+      const lock = (on) => { btn.disabled = on; form.querySelectorAll('[data-addon-cancel]').forEach((b) => { b.disabled = on; }); };
+      const label = btn.innerHTML;
+      const unlock = () => { lock(false); btn.innerHTML = label; };
+      lock(true);
+      btn.textContent = L('Enviando…', 'Sending…');
+      const t0 = Date.now();
+      let confirmed = false, timer = null, waitShown = false;
+      const confirmOrder = () => { // outside any try: a hiccup while tidying up must never turn a sent order into an error message
+        if (confirmed) return;
+        confirmed = true;
+        clearTimeout(timer);
+        unlock();
         try { if (build.after) build.after(built); } catch (err) { /* storage unavailable */ }
         forgetRefs();
         showDone(form, built.payload.Referencia, built.summaryHtml);
         document.querySelector('[data-form-done]').classList.toggle('is-addon', !!built.addon);
-      }
+      };
+      const r = await deliver(built.payload, {
+        attempt() {
+          clearTimeout(timer);
+          if (confirmed) return;
+          if (waitShown) btn.textContent = L('Enviando…', 'Sending…');
+          timer = setTimeout(confirmOrder, CONFIRM_MS);
+        },
+        wait(err) {
+          clearTimeout(timer);
+          if (confirmed) return;
+          btn.textContent = navigator.onLine === false ? L('Sin señal… esperando para enviar', 'No signal… waiting to send') : L('Reconectando…', 'Reconnecting…');
+          if (Date.now() - t0 >= CONFIRM_MS) { showProblem(form, built, err, 'wait', waitShown); waitShown = true; }
+        },
+      });
+      clearTimeout(timer);
+      if (r.ok || r.maybe) { confirmOrder(); return; }
+      if (confirmed) { showLate(form, built, r.fail); return; }
+      unlock();
+      showProblem(form, built, r.fail);
     });
   }
 
@@ -296,6 +394,10 @@
     // `start`/`asap` = the sent order's time window (minutes) so an addition can be checked against config.stationHours.
     const sent = { ref: '', f: null, adds: 0, tried: false, tryKey: '', start: null, asap: false };
     let adding = false;
+    let resent = '';       // the same order again after a send that never reached the confirmation: it keeps that send's Referencia (see lastOrder)
+    // What was ordered, for and when (a hash: nothing personal is kept), to recognise the very same order sent twice.
+    const orderSig = () => hash(JSON.stringify([isPickup(), form.querySelector('[name=fecha]').value, form.querySelector('[name=ventana]').value,
+      cart.map((l) => [l.id, l.qty, optsText(l, true), l.note || ''])]));
     let winReady = false;  // the date/time-window fields below are wired (renderCart may only re-draw them after that)
     let limitNotice = '';  // cart line about station hours (config.stationHours, e.g. pizzas 10:30 AM – 3:00 PM); HTML, rebuilt by syncLimit()
     let limitNoticeText = '';
@@ -743,8 +845,8 @@
         : a.open === 0 ? L('Para hoy ya pasó la última llamada; elige otra fecha.', 'Today\'s last call has passed; pick another date.')
         : win.dataset.gone && !win.value && win.dataset.goneOut && a.lim ? L(`La hora que elegiste queda fuera del horario de ${a.lim.who} (${a.lim.text}); elige otra.`, `The time you chose is outside the hours for ${a.lim.who} (${a.lim.text}); please choose another.`)
         : win.dataset.gone && !win.value ? L('La hora que elegiste ya no está disponible; elige otra.', 'The time you chose is no longer available; please choose another.')
-        : a.lim ? L(`${a.lim.Who} se sirven ${a.lim.span}: solo ves horas dentro de ese horario. Sujeta a disponibilidad; te confirmamos la hora exacta.`, `${a.lim.Who} are served ${a.lim.span}, so only times within those hours are shown. Subject to availability; we confirm the exact time.`)
-        : L('Sujeta a disponibilidad; te confirmamos la hora exacta.', 'Subject to availability; we confirm the exact time.');
+        : a.lim ? L(`${a.lim.Who} se sirven ${a.lim.span}: solo ves horas dentro de ese horario. Si hay algún cambio, te llamamos.`, `${a.lim.Who} are served ${a.lim.span}, so only times within those hours are shown. If anything changes, we'll call you.`)
+        : L('Si hay algún cambio, te llamamos.', "If anything changes, we'll call you.");
     }
     function renderWindows() {
       // A time dropped only because of the station hours comes back by itself when the pizza leaves the cart (no limit any more).
@@ -818,13 +920,11 @@
 
     // ----- static chip groups (re-rendered on language toggle, selection kept) -----
     const pay = form.querySelector('[data-payment]');
-    const confirmBy = form.querySelector('[data-confirm-by]');
     const renderStatic = () => {
       renderChips(modeBox, 'modalidad', C.fulfillmentOptions, 'radio', true);
       if (!modeBox.querySelector('input:checked')) modeBox.querySelector('input').checked = true;
       if (C.deliveryPaused) pauseDelivery();
       renderChips(pay, 'pago', C.paymentOptions, 'radio', true);
-      if (confirmBy) renderChips(confirmBy, 'confirmar_por', C.confirmChannels, 'radio', true);
       applyMode();
       renderWindows();
     };
@@ -890,8 +990,8 @@
       const where = isPickup() ? L('recogido en el mostrador', 'pickup at the counter') : esc(f.entrega);
       const tel = C.phone ? `<a href="tel:${esc(C.phone.replace(/[^+\d]/g, ''))}">${esc(C.phone)}</a>` : '';
       banner.querySelector('[data-addon-text]').innerHTML = L(
-        `Estás añadiendo al pedido <strong>${esc(sent.ref)}</strong> (${esc(fmtDate(f.fecha))} · ${esc(tr(f.ventana))} · ${where}). Se envía aparte, marcado como adición, con tus mismos datos y forma de pago (${esc(tr(f.pago))}). Puedes añadir hasta que te confirmemos tu pedido${tel ? `; si ya te confirmamos, llámanos al ${tel}` : ''}.`,
-        `You are adding to order <strong>${esc(sent.ref)}</strong> (${esc(fmtDate(f.fecha))} · ${esc(tr(f.ventana))} · ${where}). It is sent separately, marked as an addition, with your same details and payment method (${esc(tr(f.pago))}). You can add until we confirm your order${tel ? `; if we already confirmed it, call us at ${tel}` : ''}.`);
+        `Estás añadiendo al pedido <strong>${esc(sent.ref)}</strong> (${esc(fmtDate(f.fecha))} · ${esc(tr(f.ventana))} · ${where}). Se envía aparte, marcado como adición, con tus mismos datos y forma de pago (${esc(tr(f.pago))}). Si tu pedido ya está listo o en camino${tel ? `, mejor llámanos al ${tel}` : ', mejor llámanos'}.`,
+        `You are adding to order <strong>${esc(sent.ref)}</strong> (${esc(fmtDate(f.fecha))} · ${esc(tr(f.ventana))} · ${where}). It is sent separately, marked as an addition, with your same details and payment method (${esc(tr(f.pago))}). If your order is already ready or on its way${tel ? `, better call us at ${tel}` : ', better call us'}.`);
     }
     function endAddon() { adding = false; form.classList.remove('is-addon'); banner.hidden = true; renderPicker(); } // the pizza-hours note follows the mode
     function startAddon() {
@@ -926,7 +1026,9 @@
     document.addEventListener('tfc:lang', renderBanner);
 
     wireSubmit(form, {
+      what: 'pedido',
       check(fieldsOk) {
+        resent = '';
         if (!cart.length) {
           cartErr.hidden = false;
           if (fieldsOk) { cartErr.scrollIntoView(scrollOpts()); cartTitle.focus({ preventScroll: true }); }
@@ -938,6 +1040,15 @@
           if (live && limitNoticeText) live.textContent = limitNoticeText;
           if (fieldsOk) { list.scrollIntoView(scrollOpts()); cartTitle.focus({ preventScroll: true }); }
           return false;
+        }
+        if (!adding && fieldsOk) {
+          const prev = lastOrder(orderSig());
+          if (prev && prev.done) { // the same order, already confirmed on this phone within the hour: almost surely sent twice by mistake
+            const mins = Math.max(1, Math.round((Date.now() - prev.t) / 60000));
+            if (!window.confirm(L(
+              `Este mismo pedido ya está confirmado (número ${prev.ref}, hace ${mins} min). No tienes que enviarlo otra vez.\n\n¿Quieres pedirlo OTRA VEZ, como un pedido aparte? (Se prepara dos veces.)`,
+              `This same order is already confirmed (number ${prev.ref}, ${mins} min ago). You don't need to send it again.\n\nDo you want to order it AGAIN, as a separate order? (It will be made twice.)`))) return false;
+          } else if (prev) resent = prev.ref; // its send never reached the confirmation (the page was reloaded or closed): same number
         }
         return true;
       },
@@ -956,7 +1067,10 @@
           if (sent.tried && sent.tryKey !== key) sent.adds += 1; // another addition after a failed attempt: burn the number the first one may have used
           sent.tried = true; sent.tryKey = key;
           ref = `${sent.ref}-A${sent.adds + 1}`;
-        } else ref = refFor(pickup ? 'R' : 'D');
+        } else {
+          if (resent) pendingRefs[pickup ? 'R' : 'D'] = resent;
+          ref = refFor(pickup ? 'R' : 'D');
+        }
         const shortDate = parseISO(f.fecha).toLocaleDateString('es-PR', { weekday: 'short', day: 'numeric', month: 'short' });
         const when = `${fmtDate(f.fecha)} · ${f.ventana}`;
         const pickupPlace = L('Tu Food Court, food court de Metro Medical Center', 'Tu Food Court, Metro Medical Center food court');
@@ -973,12 +1087,12 @@
           _captcha: 'false',
           _honey: f._honey || '',
           Referencia: ref,
+          ...(resent ? { Aviso: 'este mismo pedido ya se había intentado enviar desde este teléfono: si ya tienes esta Referencia, es el mismo pedido' } : {}),
           ...(adding ? { 'Adición a': `${sent.ref} (pedido ya enviado: esto se SUMA a ese pedido)` } : {}),
           Tipo: (adding ? 'ADICIÓN a un pedido ya enviado — ' : '') + (pickup ? 'Recogido en el mostrador' : 'Delivery — empleado Metro Medical Center'),
           Nombre: f.nombre,
           'Teléfono': f.telefono,
           email: f.email,
-          'Confirmar por': f.confirmar_por || '',
         };
         if (emp) { payload['Núm. empleado'] = f.empleado_id; payload.Departamento = f.departamento; }
         if (!pickup) { payload['Entregar en'] = f.entrega; payload['Extensión'] = f.extension || ''; }
@@ -1000,21 +1114,25 @@
           Idioma: TFC.lang(),
           Origen: source(),
           _autoresponse: L(
-            `¡Gracias, ${cleanName(f.nombre)}! Recibimos tu ${adding ? `adición ${ref} al pedido ${sent.ref}` : `pedido ${ref}`}.\n\n${adding ? 'Lo que añadiste' : 'Pedido'}:\n${cart.map((l) => '• ' + lineText(l, false)).join('\n')}\n\n${pickup ? 'Recoger en' : 'Entrega'}: ${pickup ? pickupPlace : clean(f.entrega, 80)} — ${when}\n${adding ? 'Subtotal de esta adición' : 'Subtotal'}: ${subtotalEs}\nPago ${pickup ? 'al recoger' : 'al recibir'}: ${f.pago}\n\nTe confirmaremos el total y la hora por ${f.confirmar_por || 'teléfono o email'} antes de preparar tu pedido.${emp ? ' Recuerda tener tu identificación de empleado a la mano.' : ''}\n\n— Tu Food Court · Metro Medical Center`,
-            `Thanks, ${cleanName(f.nombre)}! We received your ${adding ? `addition ${ref} to order ${sent.ref}` : `order ${ref}`}.\n\n${adding ? 'What you added' : 'Order'}:\n${cart.map((l) => '• ' + lineText(l, false)).join('\n')}\n\n${pickup ? 'Pick up at' : 'Deliver to'}: ${pickup ? pickupPlace : clean(f.entrega, 80)} — ${when}\n${adding ? 'Subtotal of this addition' : 'Subtotal'}: ${subtotalEn}\nPay ${pickup ? 'at pickup' : 'on delivery'}: ${f.pago}\n\nWe'll confirm the total and time by ${f.confirmar_por || 'phone or email'} before preparing your order.${emp ? ' Please have your employee ID ready.' : ''}\n\n— Tu Food Court · Metro Medical Center`),
+            `¡Gracias, ${cleanName(f.nombre)}! Tu ${adding ? `adición ${ref} al pedido ${sent.ref}` : `pedido ${ref}`} está ${adding ? 'confirmada' : 'confirmado'}.\n\n${adding ? 'Lo que añadiste' : 'Pedido'}:\n${cart.map((l) => '• ' + lineText(l, false)).join('\n')}\n\n${pickup ? 'Recoger en' : 'Entrega'}: ${pickup ? pickupPlace : clean(f.entrega, 80)} — ${when}\n${adding ? 'Subtotal de esta adición' : 'Subtotal'}: ${subtotalEs}\nPago ${pickup ? 'al recoger' : 'al recibir'}: ${f.pago}\n\nNo tienes que hacer nada más; si hay algún cambio, te llamamos.${emp ? ' Recuerda tener tu identificación de empleado a la mano.' : ''}\n\n— Tu Food Court · Metro Medical Center`,
+            `Thanks, ${cleanName(f.nombre)}! Your ${adding ? `addition ${ref} to order ${sent.ref}` : `order ${ref}`} is confirmed.\n\n${adding ? 'What you added' : 'Order'}:\n${cart.map((l) => '• ' + lineText(l, false)).join('\n')}\n\n${pickup ? 'Pick up at' : 'Deliver to'}: ${pickup ? pickupPlace : clean(f.entrega, 80)} — ${when}\n${adding ? 'Subtotal of this addition' : 'Subtotal'}: ${subtotalEn}\nPay ${pickup ? 'at pickup' : 'on delivery'}: ${f.pago}\n\nThere's nothing else you need to do; if anything changes, we'll call you.${emp ? ' Please have your employee ID ready.' : ''}\n\n— Tu Food Court · Metro Medical Center`),
         });
         const summaryHtml = `${adding ? `<p><strong>${L('Adición al pedido', 'Addition to order')}:</strong> ${esc(sent.ref)}</p>` : ''}<ul>${cart.map((l) => { const p = linePrice(l); return `<li>${esc(l.qty)} × ${esc(tr(l.name))}${optsText(l, false) ? ` (${esc(optsText(l, false))})` : ''}${p == null ? '' : ` — ${TFC.money(p)}`}${esc(promoNote(l, false))}${l.note ? ` · ${esc(l.note)}` : ''}</li>`; }).join('')}</ul>
           <p><strong>${adding ? L('Subtotal de esta adición', 'Subtotal of this addition') : 'Subtotal'}:</strong> ${esc(L(subtotalEs, subtotalEn))}</p>
-          <p><strong>${pickup ? L('Recoger en', 'Pick up at') : L('Entrega', 'Deliver to')}:</strong> ${esc(pickup ? pickupPlace : f.entrega)} · ${esc(fmtDate(f.fecha))} · ${esc(tr(f.ventana))}</p>
-          <p><strong>${L('Te confirmamos por', 'We confirm by')}:</strong> ${esc(tr(f.confirmar_por || ''))}</p>`;
+          <p><strong>${pickup ? L('Recoger en', 'Pick up at') : L('Entrega', 'Deliver to')}:</strong> ${esc(pickup ? pickupPlace : f.entrega)} · ${esc(fmtDate(f.fecha))} · ${esc(tr(f.ventana))}</p>`;
         // The window's start (minutes) — for «lo antes posible», the minute it was sent — so a later addition can respect config.stationHours.
         const slot = adding ? null : availability(f.fecha).slots.find((x) => x.label === f.ventana);
         const start = adding ? null : f.ventana === ASAP ? nowMin() : slot ? slot.t : null;
-        return { payload, summaryHtml, plain: plainText(payload), f, addon: adding, start, asap: !adding && f.ventana === ASAP };
+        const sig = adding ? '' : orderSig();
+        if (sig) keepLast({ sig, ref, t: Date.now(), done: false });
+        return { payload, summaryHtml, plain: plainText(payload), f, addon: adding, start, asap: !adding && f.ventana === ASAP, sig };
       },
       after(built) {
         if (built.addon) { sent.adds += 1; sent.tried = false; } // «-A1», «-A2»… for several additions to the same order
-        else { sent.ref = built.payload.Referencia; sent.f = built.f; sent.adds = 0; sent.tried = false; sent.start = built.start; sent.asap = built.asap; }
+        else {
+          sent.ref = built.payload.Referencia; sent.f = built.f; sent.adds = 0; sent.tried = false; sent.start = built.start; sent.asap = built.asap;
+          keepLast({ sig: built.sig, ref: sent.ref, t: Date.now(), done: true });
+        }
         endAddon();
         toast.hidden = true; clearTimeout(toastTimer); // the «Elegir opciones» toast must not stay over the confirmation
         try {
@@ -1096,6 +1214,7 @@
     const stationsBox = form.querySelector('[data-stations-error]');
     form.querySelectorAll('[name=estaciones]').forEach((c) => c.addEventListener('change', () => { if (form.querySelectorAll('[name=estaciones]:checked').length) stationsBox.hidden = true; }));
     wireSubmit(form, {
+      what: 'solicitud',
       check(fieldsOk) {
         const any = form.querySelectorAll('[name=estaciones]:checked').length > 0;
         stationsBox.hidden = any;

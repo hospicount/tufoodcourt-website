@@ -8,7 +8,7 @@ window.TFC_CONFIG = {
   formEmail: 'info@tufoodcourtpr.com',
 
   // Contact details shown on the site. Leave '' to hide a line.
-  phone: '787-449-1530', // shown in the contact card, the form footers and the «no se envió» box
+  phone: '787-449-1530', // shown in the contact card, the form footers and the forms' «llámanos» messages
   email: 'info@tufoodcourtpr.com',
   instagram: 'tufoodcourt', // handle without the @ (owner opened the account 2026-11-27): footer «Contacto», the home «Visítanos» card and the /qr/ sign; also update "sameAs" in the JSON-LD of index.html
   facebook: '',       // TODO
@@ -119,7 +119,6 @@ window.TFC_CONFIG = {
     noWas: ['pz-meat'],
   },
   paymentOptions: ['ATH Móvil', 'Tarjeta de crédito', 'Efectivo'], // Spanish values; EN display in i18n.js TFC_EN_VALUES
-  confirmChannels: ['Llamada', 'Texto (SMS)', 'WhatsApp', 'Email'],
   fulfillmentOptions: ['Delivery a mi área (empleados MMC)', 'Recogido en el mostrador'],
 
   // Catering: how many hours before the service time a request must arrive (48 = two days). No minimum headcount.

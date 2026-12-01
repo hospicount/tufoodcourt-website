@@ -109,7 +109,8 @@ window.TFC_CONFIG = {
       'ap-guac': 6.99,                                              // → $4.99 (base 4)
       'ap-pico': 3.99,                                              // → $2.99 (base 2)
       'ap-cielito': 6.99,                                           // → $5.99 (base 5)
-      'po-tres-leches': 7.99,                                       // → $5.99 (base 5; still «Próximamente» in comingSoon, so not shown yet)
+      // po-tres-leches (base 7 → 5) is NOT listed: it has been «Próximamente» (comingSoon) since it was added, so it never sold online at
+      // $7.99 and must never show «antes $7.99». When it leaves comingSoon it simply shows $5.99 with no tag.
       'po-choco': 8.99,                                             // → $6.99 (base 6)
       'pz-meat|10"': 14.99, 'pz-meat|16"': 29.99,                   // → $13.99 / $26.99 (base 13 / 26)
     },

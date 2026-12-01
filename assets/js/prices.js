@@ -13,7 +13,7 @@
   const MENU = window.TFC_MENU || [];
   const id = String(C.pricesSheetId || '').trim();
   const tab = String(C.pricesSheetTab || '').trim();
-  const KEY = 'tfc-prices-v1';
+  const KEY = 'tfc-prices-v2'; // v2 since 2026-12-01 (price drop): copies saved before it held the old bases and would show them if the sheet fetch failed
   const CACHE_MAX_AGE = 30 * 24 * 60 * 60 * 1000; // a copy older than this is ignored
   const FIRST_PAINT_WAIT = 1500;                   // first visit without a cached copy: wait this long for the sheet, then render
   const REFRESH_AFTER = 10 * 60 * 1000;            // a page brought back to the foreground refetches if its last attempt is older

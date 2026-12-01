@@ -54,7 +54,7 @@ Cada solicitud trae un número de referencia (`TFC-D-aammdd-XXXX` delivery, `TFC
 3. En Squarespace DNS: **borrar primero los registros A / CNAME por defecto de Squarespace** (si quedan, Pages falla de forma intermitente y no emite el certificado), luego añadir registros `A` del apex a `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153` y `CNAME www → hospicount.github.io`. Activar "Enforce HTTPS" en Pages cuando valide el certificado (puede tardar hasta 24 h).
 
 ## Caché
-Los `<script>`/`<link>` llevan `?v=20261130c`. Cuando cambies cualquier archivo de `assets/js` (`config.js`, `menu.js`, `i18n.js`, `forms.js`, `site.js`, `prices.js`, `criollo.js`) o el CSS, sube ese número en los 7 HTML (buscar y reemplazar) para que los teléfonos que ya visitaron el sitio reciban la versión nueva de inmediato.
+Los `<script>`/`<link>` llevan `?v=20261201a`. Cuando cambies cualquier archivo de `assets/js` (`config.js`, `menu.js`, `i18n.js`, `forms.js`, `site.js`, `prices.js`, `criollo.js`) o el CSS, sube ese número en los 7 HTML (buscar y reemplazar) para que los teléfonos que ya visitaron el sitio reciban la versión nueva de inmediato.
 
 ## Vista previa local
 ```bash
@@ -120,19 +120,19 @@ Dueño, 2026-11-30 (aprobado): precios más bajos **todos los días** en ensalad
 | `ap-guac` | | 6 → **4** | $6.99 → $4.99 |
 | `ap-pico` | | 3 → **2** | $3.99 → $2.99 |
 | `ap-cielito` | | vacío (6 de `menu.js`) → **5** | $6.99 → $5.99 |
-| `po-tres-leches` | | 7 → **5** | $7.99 → $5.99 |
+| `po-tres-leches` | | 7 → **5** | $7.99 → $5.99 (sin etiqueta ni «antes»: nunca se vendió en línea) |
 | `po-choco` | | 8 → **6** | $8.99 → $6.99 |
 | `pz-meat` | 10" | 14 → **13** | $14.99 → $13.99 |
 | `pz-meat` | 16" | 28 → **26** | $29.99 → $26.99 |
 
 Todo lo demás sigue igual (tacos $10.99, plato criollo, bebidas, las otras pizzas; nachos «Regular» sigue oculto con su precio). Ojo con dos filas:
 - **`ap-cielito`**: su `Precio base` llega vacío al sitio (si en la celda hay texto, el endpoint de Google lo exporta vacío). Por eso, al publicar, el Cielito Lindo ya cuesta $5.99 en línea (vale `menu.js`), pero **sin** etiqueta ni banner hasta que esa celda tenga un `5` numérico (ver el candado abajo).
-- **`po-tres-leches`**: el precio está actualizado, pero el plato sigue en `comingSoon` («Próximamente»): no se anuncia ni se puede pedir hasta que se quite de ahí.
+- **`po-tres-leches`**: el precio está actualizado, pero el plato sigue en `comingSoon` («Próximamente»): no se anuncia ni se puede pedir hasta que se quite de ahí. No está en `priceDrop.was` a propósito: nunca se vendió en línea a $7.99, así que cuando salga de `comingSoon` se verá a $5.99 sin etiqueta ni precio viejo.
 
 **Qué se ve** (`priceDrop` en `assets/js/config.js`; código en `site.js`: `TFC.drop`, `TFC.dropTag`, `TFC.priceHtml`, `dropAd`):
 - **Menús** (home y selector de `/delivery/`): etiqueta verde «↓ Nuevo precio» (EN «New price») junto al plato y el precio viejo tachado delante del nuevo (`<s class="was">`, con «antes» / «was» para lectores de pantalla); en los platos por opción, cada opción que bajó lleva su precio tachado. **Solo pantalla**: no cambia ningún precio, línea del carrito, subtotal ni el correo del pedido (ahí sale el precio nuevo normal, sin «antes»).
 - **Meat Lover** (`noWas: ['pz-meat']`): lleva «Nuevo precio», pero **nunca** el precio viejo (las pizzas abrieron el 24 de noviembre).
-- **Banner grande arriba del home** (rojo, estrella «↓ Nuevos precios»): «¡TE ESCUCHAMOS!» · «Bajamos los precios» · «Todos los días, para que comer bien te cueste menos.», la lista de los platos que de verdad bajaron con antes → ahora (en el orden de `was`; un plato por opción muestra su opción más barata con «desde»; Meat Lover «desde $13.99», sin precio viejo), botón «Pedir ahora →» (`/delivery/`), enlace «Ver el menú con los nuevos precios» (abre la pestaña del primer plato de la lista) y «Recogido o delivery · Precios + IVU». Mientras sale, los anuncios de pizzas y de catering bajan a franjas delgadas debajo. En teléfonos la lista es una tablita de precios (nombre a la izquierda, precios a la derecha). Textos: claves `dp.*` (español en `index.html`, inglés en `i18n.js`).
+- **Banner grande arriba del home** (rojo, estrella «↓ Nuevos precios»): «¡TE ESCUCHAMOS!» · «Bajamos los precios» · «Todos los días, para que comer bien te cueste menos.», la lista de los platos que de verdad bajaron con antes → ahora (en el orden de `was`; un plato por opción muestra su opción más barata con «desde»; Meat Lover «desde $13.99», sin precio viejo), botón «Pedir ahora →» (`/delivery/`), enlace «Ver el menú con los nuevos precios» (abre la pestaña del primer plato de la lista) y «Recogido o delivery · Precios sin IVU» (igual que el resto del sitio). Mientras sale, los anuncios de pizzas y de catering bajan a franjas delgadas debajo. En teléfonos la lista es una tablita de precios (nombre a la izquierda, precios a la derecha). Textos: claves `dp.*` (español en `index.html`, inglés en `i18n.js`).
 - **Fechas**: `from` `'2026-11-30'` y `until` `'2026-12-14'` (fechas de Puerto Rico, las dos incluidas, como `pizzaAd`). Después de `until` los precios siguen bajos; solo desaparecen las etiquetas y el banner.
 
 **Candado**: un plato (o una opción) solo lleva etiqueta y sale en el banner si: (1) estamos entre `from` y `until`; (2) la pestaña «Precios» (o su copia guardada en el teléfono) ya se aplicó (`TFC.pricesKnown`; si la hoja no carga, no se anuncia nada); (3) su precio vino **escrito en la hoja** (`sheetPriced` en `prices.js`; un `Precio base` vacío no cuenta); (4) ese precio, con la regla del 3.8% / .99, es **menor** que su precio de `was`; y (5) se puede pedir (no «No», no «Próximamente»; fuera del horario de la estación sí cuenta). Sin ningún plato así **no hay banner**. Por eso, mientras la hoja tenga las bases viejas, el sitio no anuncia nada; si el dueño escribe solo algunas, se anuncian solo esas; si vuelve a poner una base vieja, su etiqueta desaparece sola.

@@ -576,7 +576,7 @@
     const menu = el.querySelector('[data-dp-menu]'); // «Ver el menú con los nuevos precios» opens the menu on the first lowered dish's station
     if (menu) menu.dataset.stationLink = dishes[0].station;
     const fine = el.querySelector('[data-dp-fine]');
-    if (fine) fine.textContent = `${C.deliveryPaused ? (en ? 'Pickup at the counter' : 'Recogido en el mostrador') : (en ? 'Pickup or delivery' : 'Recogido o delivery')}\u00a0· ${en ? 'Prices + IVU' : 'Precios + IVU'}`;
+    if (fine) fine.textContent = `${C.deliveryPaused ? (en ? 'Pickup at the counter' : 'Recogido en el mostrador') : (en ? 'Pickup or delivery' : 'Recogido o delivery')}\u00a0· ${en ? 'Prices before IVU' : 'Precios sin IVU'}`;
     el.hidden = false;
     return true;
   }

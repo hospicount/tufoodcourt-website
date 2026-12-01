@@ -174,7 +174,7 @@ window.TFC_EN = {
   'd.fine': 'When you send it, your order is confirmed and you\'ll see your confirmation number. We use your details only to prepare and deliver your order. <a href="/privacidad/">Privacy</a>. Trouble sending? Call us at <a data-cfg-tel href="#"></a>.',
   'd.doneT': 'Order confirmed!',
   'f.refLabel': 'Your confirmation number',
-  'd.done': 'There\'s nothing else you need to do, and no need to send it again. If anything changes, we\'ll call you.',
+  'd.done': 'There\'s nothing else you need to do, and no need to send anything again. If anything changes, we\'ll call you.',
   'd.again': 'New separate order',
   'd.addMore': 'Add something to this order',
   'd.addonNote': 'Forgot something? Tap “Add something to this order” or call us at <a data-cfg-tel href="#"></a> with your confirmation number.',

@@ -667,6 +667,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
 .done.is-late > .done-icon, .done.is-late > h2, .done.is-late .ref-label, .done.is-late .ref, .done.is-late [data-i18n="d.done"],
 .done.is-late [data-i18n="c.done"], .done.is-late .addon-note, .done.is-late [data-add-more] { display: none; }
 .done [data-late] { max-width: 520px; margin: 0 auto 16px; text-align: left; }
+/* Still finishing behind the panel: the status line speaks instead of «no tienes que hacer nada más», and «Añadir algo» waits. */
+.done.is-sending [data-i18n="d.done"], .done.is-sending [data-i18n="c.done"], .done.is-sending .addon-note, .done.is-sending [data-add-more] { display: none; }
 .done .ref { display: inline-block; font-family: var(--font-display); background: var(--amber-soft); color: var(--green-deep); border-radius: 10px; padding: .3em .8em; font-size: 1.2rem; letter-spacing: 1px; margin-bottom: 16px; }
 .done [data-summary] { text-align: left; max-width: 520px; margin: 0 auto 20px; background: var(--cream); border-radius: var(--radius-sm); padding: 14px 18px; }
 .done [data-summary]:empty { display: none; }

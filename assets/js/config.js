@@ -66,9 +66,10 @@ window.TFC_CONFIG = {
   mapsQuery: 'Metro Medical Center Bayamón Puerto Rico',
 
   // Delivery (Metro Medical Center employees only) and pickup orders
-  lastCallMinutesBeforeClose: 30, // same-day orders until 2:30 PM Mon–Fri (30 min before the 3:00 PM close)
+  lastCallMinutesBeforeClose: 30, // the order form's last time window ends 2:30 PM Mon–Fri (30 min before the 3:00 PM close)
   slotMinutes: 30,                // length of each time window offered
-  orderLeadMinutes: 30,           // today's windows ending sooner than this are greyed out
+  orderLeadMinutes: 30,           // today's windows ending sooner than this are greyed out. No «Lo antes posible» (owner, 2026-12-03),
+                                  // so same-day orders stop at 2:00 PM (last window 2:00 – 2:30 PM); the site says so (TFC.time.sameDayUntil)
   maxAdvanceDays: 14,             // how far ahead an order can be scheduled
   pickupEmployeesOnly: false,     // true = pickup also requires MMC employee details
   deliveryPaused: false,          // true = «Delivery» can't be chosen on the order page (pickup keeps working); set false + publish to resume

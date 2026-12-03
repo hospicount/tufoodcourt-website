@@ -556,14 +556,14 @@
   const REMEMBER_DAYS = 90;
   const CART_KEY = 'tfc-cart';
   const CART_HOURS = 2;
-  const ASAP = 'Lo antes posible';
 
   function initDelivery(form) {
     const cart = []; // {uid, id, name, qty, opts:{key:value}, note}
     // The order just sent (until a new one starts) and whether the form is in «añadir a ese pedido» mode. `tried`/`tryKey` remember
     // the last addition attempt so a DIFFERENT addition after a failed (maybe delivered) one never reuses its -A<n> number.
-    // `start`/`asap` = the sent order's time window (minutes) so an addition can be checked against config.stationHours.
-    const sent = { ref: '', f: null, adds: 0, tried: false, tryKey: '', start: null, asap: false };
+    // `start` = the sent order's time window (minutes) so an addition can be checked against config.stationHours.
+    // (No «Lo antes posible» any more, owner 2026-12-03: every order has a time window.)
+    const sent = { ref: '', f: null, adds: 0, tried: false, tryKey: '', start: null };
     let adding = false;
     let resent = '';       // the same order again after a send that never reached the confirmation: it keeps that send's Referencia (see lastOrder)
     let againOk = '';      // the order (its hash) the customer chose to send again as a separate order after the «ya está confirmado» notice
@@ -957,18 +957,17 @@
       lim.Who = lim.who.charAt(0).toUpperCase() + lim.who.slice(1);
       return lim;
     }
-    // A window starting at `t` (minutes) — or «lo antes posible» placed at minute `t` — outside the limit.
-    const outOf = (lim, t, asap) => (asap ? t < lim.open || t >= lim.last : t < lim.open || t + C.slotMinutes > lim.last);
+    // A window starting at `t` (minutes) outside the limit.
+    const outOf = (lim, t) => t < lim.open || t + C.slotMinutes > lim.last;
     // An addition keeps the time of the order it adds to: a pizza can't join an order for 8:00 AM.
-    const addonOut = (lim) => !!(lim && sent.f && sent.start != null && outOf(lim, sent.start, sent.asap));
+    const addonOut = (lim) => !!(lim && sent.f && sent.start != null && outOf(lim, sent.start));
     // Re-draw the time windows after the cart changed and rebuild the cart's station-hours notice.
     function syncLimit() {
       limitNotice = ''; limitNoticeText = '';
       const lim = cartLimit();
       if (adding) {
         if (addonOut(lim)) {
-          const at = TFC.time.fmt12(sent.start); // «lo antes posible» says when it was placed: «(lo antes posible, pedido a las 9:05 AM)»
-          const when = sent.asap ? L(`lo antes posible, pedido a ${Math.floor(sent.start / 60) % 12 === 1 ? 'la' : 'las'} ${at}`, `as soon as possible, placed at ${at}`) : tr(sent.f.ventana);
+          const when = tr(sent.f.ventana);
           limitNoticeText = L(`${lim.Who} se sirven ${lim.span} y la hora de tu pedido (${when}) queda fuera de ese horario. Quita ${lim.who} de esta adición y haz un pedido aparte con otra hora.`,
             `${lim.Who} are served ${lim.span} and your order's time (${when}) is outside those hours. Remove ${lim.who} from this addition and place a separate order for another time.`);
           limitNotice = esc(limitNoticeText);
@@ -988,26 +987,25 @@
     function availability(iso) {
       const dow = parseISO(iso).getDay();
       const h = T.dayHours(dow);
-      if (!h) return { closed: true, soon: !!T.dayState && T.dayState(dow) === 'soon', slots: [], asap: false, open: 0, storeOpen: 0, lim: null };
+      if (!h) return { closed: true, soon: !!T.dayState && T.dayState(dow) === 'soon', slots: [], open: 0, storeOpen: 0, lim: null };
       const off = T.closedDate ? T.closedDate(iso) : null; // a holiday (config.closedDates)
-      if (off) return { closed: true, holiday: off, soon: false, slots: [], asap: false, open: 0, storeOpen: 0, lim: null };
+      if (off) return { closed: true, holiday: off, soon: false, slots: [], open: 0, storeOpen: 0, lim: null };
       const today = iso === todayISO(0);
       const last = h[1] - C.lastCallMinutesBeforeClose;
       const lim = cartLimit();
       const slots = [];
       for (let t = h[0]; t + C.slotMinutes <= last; t += C.slotMinutes) {
-        slots.push({ t, label: T.fmtRange(t, t + C.slotMinutes), past: today && t + C.slotMinutes <= nowMin() + C.orderLeadMinutes, out: !!lim && outOf(lim, t, false) });
+        // A window needs orderLeadMinutes of notice (TFC.time.sameDayUntil says the same in the «Pedidos para el mismo día» line).
+        slots.push({ t, label: T.fmtRange(t, t + C.slotMinutes), past: today && t + C.slotMinutes <= nowMin() + C.orderLeadMinutes, out: !!lim && outOf(lim, t) });
       }
-      const storeAsap = today && nowMin() >= h[0] && nowMin() < last; // before opening, the regular windows are the honest offer
-      const asap = storeAsap && !(lim && outOf(lim, nowMin(), true));
       return {
-        closed: false, slots, asap, storeAsap, lim,
-        open: slots.filter((x) => !x.past && !x.out).length + (asap ? 1 : 0),
-        storeOpen: slots.filter((x) => !x.past).length + (storeAsap ? 1 : 0), // what the day offers without the station-hours limit
+        closed: false, slots, lim,
+        open: slots.filter((x) => !x.past && !x.out).length,
+        storeOpen: slots.filter((x) => !x.past).length, // what the day offers without the station-hours limit
       };
     }
     // The chosen window disappeared only because of the station hours (not because it passed).
-    const goneByLimit = (a, label) => !!a.lim && (label === ASAP ? a.storeAsap && !a.asap : a.slots.some((x) => x.label === label && x.out && !x.past));
+    const goneByLimit = (a, label) => !!a.lim && a.slots.some((x) => x.label === label && x.out && !x.past);
     let winDay = '';
     function hintText(a) {
       const why = a.holiday && a.holiday.label ? ` (${a.holiday.label})` : '';
@@ -1022,12 +1020,11 @@
     }
     function renderWindows() {
       // A time dropped only because of the station hours comes back by itself when the pizza leaves the cart (no limit any more).
-      // While a pizza is still in the cart it is never picked again on its own (e.g. «lo antes posible» once it is 10:30): the customer chooses.
+      // While a pizza is still in the cart it is never picked again on its own: the customer chooses.
       const a = availability(date.value);
       const back = !win.value && win.dataset.goneOut && winDay === date.value ? win.dataset.gone || '' : '';
       const cur = win.value || (a.lim ? '' : back);
       const opts = [`<option value="">${L('Selecciona…', 'Choose…')}</option>`];
-      if (a.asap) opts.push(`<option value="${ASAP}"${cur === ASAP ? ' selected' : ''}>${esc(tr(ASAP))}</option>`);
       // Windows outside the station hours are left out (a cart with pizza starts at 10:30 AM); the hint below says why.
       a.slots.forEach((x) => { if (!x.out) opts.push(`<option value="${esc(x.label)}"${x.past ? ' disabled' : ''}${x.label === cur ? ' selected' : ''}>${esc(x.label)}${x.past ? L(' (ya pasó)', ' (passed)') : ''}</option>`); });
       win.innerHTML = opts.join('');
@@ -1301,12 +1298,12 @@
         const summaryHtml = `${adding ? `<p><strong>${L('Adición al pedido', 'Addition to order')}:</strong> ${esc(sent.ref)}</p>` : ''}<ul>${cart.map((l) => { const p = linePrice(l); return `<li>${esc(l.qty)} × ${esc(tr(l.name))}${optsText(l, false) ? ` (${esc(optsText(l, false))})` : ''}${p == null ? '' : ` — ${TFC.money(p)}`}${esc(promoNote(l, false))}${l.note ? ` · ${esc(l.note)}` : ''}</li>`; }).join('')}</ul>
           <p><strong>${adding ? L('Subtotal de esta adición', 'Subtotal of this addition') : 'Subtotal'}:</strong> ${esc(L(subtotalEs, subtotalEn))}</p>
           <p><strong>${pickup ? L('Recoger en', 'Pick up at') : L('Entrega', 'Deliver to')}:</strong> ${esc(pickup ? pickupPlace : f.entrega)} · ${esc(fmtDate(f.fecha))} · ${esc(tr(f.ventana))}</p>`;
-        // The window's start (minutes) — for «lo antes posible», the minute it was sent — so a later addition can respect config.stationHours.
+        // The window's start (minutes), so a later addition can respect config.stationHours.
         const slot = adding ? null : availability(f.fecha).slots.find((x) => x.label === f.ventana);
-        const start = adding ? null : f.ventana === ASAP ? nowMin() : slot ? slot.t : null;
+        const start = slot ? slot.t : null;
         const sig = adding ? '' : orderSig();
         if (sig) keepLast({ sig, ref, t: Date.now(), done: false });
-        return { payload, summaryHtml, plain: plainText(payload), f, addon: adding, start, asap: !adding && f.ventana === ASAP, sig };
+        return { payload, summaryHtml, plain: plainText(payload), f, addon: adding, start, sig };
       },
       // FormSubmit took it (or may well have): only now does this phone remember the order as done (see lastOrder).
       delivered(built) {
@@ -1315,7 +1312,7 @@
       after(built) {
         if (built.addon) { sent.adds += 1; sent.tried = false; } // «-A1», «-A2»… for several additions to the same order
         else {
-          sent.ref = built.payload.Referencia; sent.f = built.f; sent.adds = 0; sent.tried = false; sent.start = built.start; sent.asap = built.asap;
+          sent.ref = built.payload.Referencia; sent.f = built.f; sent.adds = 0; sent.tried = false; sent.start = built.start;
         }
         endAddon();
         toast.hidden = true; clearTimeout(toastTimer); // the «Elegir opciones» toast must not stay over the confirmation

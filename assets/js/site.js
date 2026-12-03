@@ -126,8 +126,8 @@
       const iso = addDays(now.iso, i);
       if (isoDow(iso) !== p.day) continue;
       if (TFC.time.closedDate(iso)) continue; // a holiday (config.closedDates): no promotion that week
-      if (i === 0 && now.min >= h[1] - C.lastCallMinutesBeforeClose) continue; // last call has passed: the next one
-      return { iso, days: i, today: i === 0, until: h[1] - C.lastCallMinutesBeforeClose };
+      if (i === 0 && now.min >= TFC.time.sameDayUntil(h)) continue; // last call has passed: the next one
+      return { iso, days: i, today: i === 0, until: TFC.time.sameDayUntil(h) };
     }
     return null;
   };
@@ -281,6 +281,10 @@
     return a.slice(-2) === b.slice(-2) ? `${a.slice(0, -3)} – ${b}` : `${a} – ${b}`;
   }
   const dayHours = (dow) => { const h = C.schedule[dow]; return Array.isArray(h) ? [toMin(h[0]), toMin(h[1])] : null; }; // null for a closed or «soon» day
+  // The minute same-day orders stop on a day with hours `h` ([open, close] in minutes): the order form's time windows end
+  // lastCallMinutesBeforeClose before closing and each needs orderLeadMinutes of notice. There is no «Lo antes posible» any more
+  // (owner, 2026-12-03), so with 6:00 AM – 3:00 PM that is 2:00 PM (the last window, 2:00 – 2:30 PM). Same rule as forms.js.
+  const sameDayUntil = (h) => h[0] + Math.floor((h[1] - C.lastCallMinutesBeforeClose - h[0]) / C.slotMinutes) * C.slotMinutes - C.orderLeadMinutes;
   const dayState = (dow) => (Array.isArray(C.schedule[dow]) ? 'open' : C.schedule[dow] === 'soon' ? 'soon' : 'closed');
   // config.closedDates (holidays): { label } when `iso` (YYYY-MM-DD) is a closed date, else null. label = the reason in the current language ('' = none).
   const closedDate = (iso) => {
@@ -333,7 +337,7 @@
   }
   function lastCallText() {
     const parts = dayGroups().filter((g) => g.hours).map((g) => {
-      const t = g.hours[1] - C.lastCallMinutesBeforeClose;
+      const t = sameDayUntil(g.hours);
       if (lang === 'en') return `${groupLabel(g)} until ${fmt12(t)}`;
       return `${groupLabel(g, true)} hasta ${Math.floor(t / 60) % 12 === 1 ? 'la' : 'las'} ${fmt12(t)}`;
     });
@@ -348,7 +352,7 @@
     const open = toMin(h.from), close = toMin(h.until);
     return { open, close, label: TFC.pick(h.label) || id, text: fmtRange(open, close) };
   }
-  TFC.time = { toMin, fmt12, fmtRange, dayHours, dayState, closedDate, closuresText, dayName: (d) => DAY_NAMES[lang][d], hoursLines, lastCallText, stationHours };
+  TFC.time = { toMin, fmt12, fmtRange, dayHours, dayState, closedDate, closuresText, dayName: (d) => DAY_NAMES[lang][d], hoursLines, lastCallText, stationHours, sameDayUntil };
 
   // ---------- config bindings ----------
   function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }

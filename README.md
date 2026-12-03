@@ -43,6 +43,8 @@ Los dos formularios envían por AJAX (XMLHttpRequest) a **FormSubmit** (`https:/
 
 Cada solicitud trae un número de referencia (`TFC-D-aammdd-XXXX` delivery, `TFC-R-…` recogido, `TFC-C-…` catering), modalidad, nombre, teléfono, email, número de empleado y departamento (solo delivery), lugar/fecha/ventana, cada línea del pedido como fila (`Pedido 1`, `Pedido 2`…), método de pago (ATH Móvil, tarjeta de crédito o efectivo), notas, idioma y origen (`qr` o `web`). Las adiciones a un pedido ya enviado llevan la referencia original + `-A1`, `-A2`… (p. ej. `TFC-D-261112-AB3K-A1`) y el asunto «➕ ADICIÓN a …» (con «(recogido)» si el pedido era para recoger). El cliente **no** recibe copia por email (ver arriba): su confirmación es la pantalla con el número de confirmación (la Referencia).
 
+**Horas del pedido:** cada pedido escoge una ventana de 30 min (`slotMinutes`). **Ya no existe «Lo antes posible»** (dueño, 2026-12-03): hoy solo se ofrecen las ventanas que terminan al menos 30 min después de ahora (`orderLeadMinutes`), así que los pedidos para el mismo día terminan a las **2:00 PM** (la última ventana, 2:00 – 2:30 PM, que termina `lastCallMinutesBeforeClose` antes del cierre). El texto «Pedidos para el mismo día: … hasta las 2:00 PM» del sitio sale de esa misma cuenta (`TFC.time.sameDayUntil` en `site.js`); si cambias cualquiera de esos tres números, el texto y el formulario cambian juntos.
+
 **Delivery vs. recogido:** el delivery es solo para empleados de MMC (pide número de empleado, departamento y la confirmación con ID). El recogido en el mostrador está abierto a todo el mundo; si prefieres que también sea solo para empleados, pon `pickupEmployeesOnly: true` en `config.js`.
 
 ## Confirmar un pedido y las adiciones
@@ -59,7 +61,7 @@ Cada solicitud trae un número de referencia (`TFC-D-aammdd-XXXX` delivery, `TFC
 3. En Squarespace DNS: **borrar primero los registros A / CNAME por defecto de Squarespace** (si quedan, Pages falla de forma intermitente y no emite el certificado), luego añadir registros `A` del apex a `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153` y `CNAME www → hospicount.github.io`. Activar "Enforce HTTPS" en Pages cuando valide el certificado (puede tardar hasta 24 h).
 
 ## Caché
-Los `<script>`/`<link>` llevan `?v=20261201c`. Cuando cambies cualquier archivo de `assets/js` (`config.js`, `menu.js`, `i18n.js`, `forms.js`, `site.js`, `prices.js`, `criollo.js`) o el CSS, sube ese número en los 7 HTML (buscar y reemplazar) para que los teléfonos que ya visitaron el sitio reciban la versión nueva de inmediato.
+Los `<script>`/`<link>` llevan `?v=20261203a`. Cuando cambies cualquier archivo de `assets/js` (`config.js`, `menu.js`, `i18n.js`, `forms.js`, `site.js`, `prices.js`, `criollo.js`) o el CSS, sube ese número en los 7 HTML (buscar y reemplazar) para que los teléfonos que ya visitaron el sitio reciban la versión nueva de inmediato.
 
 ## Vista previa local
 ```bash
@@ -176,8 +178,8 @@ Dueño, 2026-11-24: «Today we start with the pizzas!!! Make it into an advertis
 
 ## Horario de las pizzas (`stationHours`)
 Dueño, 2026-11-24: «The pizza hours are from 10:30am up to 3pm». `stationHours` en `config.js` da a una estación (o a un plato, por su id de `menu.js`) un horario dentro del horario del local: `pizza: { from: '10:30', until: '15:00', label: { es: 'las pizzas', en: 'pizzas' } }`. Quitar la entrada quita el límite.
-- **Formulario de pedidos**: si el carrito lleva una pizza, la lista de horas solo ofrece ventanas dentro de ese horario: desde **10:30 – 11:00 AM** hasta **2:00 – 2:30 PM** (la última termina `lastCallMinutesBeforeClose` antes del `until`, igual que el horario del local), y «Lo antes posible» solo aparece de 10:30 AM a 2:30 PM. Las horas de antes no se muestran y la nota debajo explica por qué. Si el cliente ya había escogido, por ejemplo, 8:00 – 8:30 AM y luego añade una pizza, esa hora se quita, el carrito dice «Las pizzas se sirven de 10:30 AM a 3:00 PM, así que la hora que habías elegido (8:00 – 8:30 AM) ya no sirve. Elige otra hora.» (con enlace al campo de la hora) y, si quita la pizza, la hora vuelve sola.
-- **Adiciones** («Añadir algo a este pedido»): una adición conserva la hora del pedido enviado, así que una pizza no se puede añadir a un pedido para antes de las 10:30 AM (ni a uno «Lo antes posible» enviado antes de las 10:30): el carrito explica que hay que hacer un pedido aparte y no deja enviar.
+- **Formulario de pedidos**: si el carrito lleva una pizza, la lista de horas solo ofrece ventanas dentro de ese horario: desde **10:30 – 11:00 AM** hasta **2:00 – 2:30 PM** (la última termina `lastCallMinutesBeforeClose` antes del `until`, igual que el horario del local). Las horas de antes no se muestran y la nota debajo explica por qué. Si el cliente ya había escogido, por ejemplo, 8:00 – 8:30 AM y luego añade una pizza, esa hora se quita, el carrito dice «Las pizzas se sirven de 10:30 AM a 3:00 PM, así que la hora que habías elegido (8:00 – 8:30 AM) ya no sirve. Elige otra hora.» (con enlace al campo de la hora) y, si quita la pizza, la hora vuelve sola.
+- **Adiciones** («Añadir algo a este pedido»): una adición conserva la hora del pedido enviado, así que una pizza no se puede añadir a un pedido para antes de las 10:30 AM: el carrito explica que hay que hacer un pedido aparte y no deja enviar.
 - **Dónde se ve el horario**: «Horario de las pizzas: 10:30 AM – 3:00 PM» en la pestaña Pizza del menú del home y en la de `/delivery/`, y al principio de la letra pequeña del anuncio de pizzas. Todo sale de `stationHours` (más `TFC.time.stationHours` en `site.js`).
 - **Catering no tiene límite**: el formulario de catering no mira `stationHours` (el dueño coordina cada actividad).
 

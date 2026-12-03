@@ -281,10 +281,10 @@
     return a.slice(-2) === b.slice(-2) ? `${a.slice(0, -3)} – ${b}` : `${a} – ${b}`;
   }
   const dayHours = (dow) => { const h = C.schedule[dow]; return Array.isArray(h) ? [toMin(h[0]), toMin(h[1])] : null; }; // null for a closed or «soon» day
-  // The minute same-day orders stop on a day with hours `h` ([open, close] in minutes): the order form's time windows end
-  // lastCallMinutesBeforeClose before closing and each needs orderLeadMinutes of notice. There is no «Lo antes posible» any more
-  // (owner, 2026-12-03), so with 6:00 AM – 3:00 PM that is 2:00 PM (the last window, 2:00 – 2:30 PM). Same rule as forms.js.
-  const sameDayUntil = (h) => h[0] + Math.floor((h[1] - C.lastCallMinutesBeforeClose - h[0]) / C.slotMinutes) * C.slotMinutes - C.orderLeadMinutes;
+  // The minute same-day orders stop on a day with hours `h` ([open, close] in minutes): the order form's last time window ends
+  // lastCallMinutesBeforeClose before closing; a window needs orderLeadMinutes of notice, except that last one when
+  // config.lastWindowUntilClose (orderable until it ends). With 6:00 AM – 3:00 PM: 3:00 PM (owner, 2026-12-03). Same rule as forms.js.
+  const sameDayUntil = (h) => h[0] + Math.floor((h[1] - C.lastCallMinutesBeforeClose - h[0]) / C.slotMinutes) * C.slotMinutes - (C.lastWindowUntilClose ? 0 : C.orderLeadMinutes);
   const dayState = (dow) => (Array.isArray(C.schedule[dow]) ? 'open' : C.schedule[dow] === 'soon' ? 'soon' : 'closed');
   // config.closedDates (holidays): { label } when `iso` (YYYY-MM-DD) is a closed date, else null. label = the reason in the current language ('' = none).
   const closedDate = (iso) => {

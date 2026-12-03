@@ -993,11 +993,15 @@
       const today = iso === todayISO(0);
       const last = h[1] - C.lastCallMinutesBeforeClose;
       const lim = cartLimit();
-      const slots = [];
-      for (let t = h[0]; t + C.slotMinutes <= last; t += C.slotMinutes) {
-        // A window needs orderLeadMinutes of notice (TFC.time.sameDayUntil says the same in the «Pedidos para el mismo día» line).
-        slots.push({ t, label: T.fmtRange(t, t + C.slotMinutes), past: today && t + C.slotMinutes <= nowMin() + C.orderLeadMinutes, out: !!lim && outOf(lim, t) });
-      }
+      const starts = [];
+      for (let t = h[0]; t + C.slotMinutes <= last; t += C.slotMinutes) starts.push(t);
+      const final = starts[starts.length - 1];
+      // A window needs orderLeadMinutes of notice, except the day's last one with config.lastWindowUntilClose (orderable until it
+      // ends: last call 3:00 PM). TFC.time.sameDayUntil says the same in the «Pedidos para el mismo día» line.
+      const slots = starts.map((t) => {
+        const lead = C.lastWindowUntilClose && t === final ? 0 : C.orderLeadMinutes;
+        return { t, label: T.fmtRange(t, t + C.slotMinutes), past: today && t + C.slotMinutes <= nowMin() + lead, out: !!lim && outOf(lim, t) };
+      });
       return {
         closed: false, slots, lim,
         open: slots.filter((x) => !x.past && !x.out).length,

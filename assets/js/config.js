@@ -55,7 +55,7 @@ window.TFC_CONFIG = {
   // Hours of a station (or a single dish) inside the opening hours — owner, 2026-11-24: «The pizza hours are from 10:30am up to 3pm».
   // Key = station id or dish id from menu.js; `from`/`until` = 24-hour 'HH:MM'; `label` = how sentences name it («Horario de las pizzas»).
   // An order (or an addition) with one of these dishes only offers time windows inside those hours: starting at `from` or later and
-  // ending by `until` minus lastCallMinutesBeforeClose (pizza: 10:30 – 11:00 AM … 2:00 – 2:30 PM, like everything else). The home menu,
+  // ending by `until` minus lastCallMinutesBeforeClose (pizza: 10:30 – 11:00 AM … 2:30 – 3:00 PM, like everything else). The home menu,
   // the order page's Pizza tab and the home pizza ad show the hours. Catering requests are not limited (the owner arranges those).
   // Remove an entry to lift the limit.
   stationHours: {
@@ -66,10 +66,11 @@ window.TFC_CONFIG = {
   mapsQuery: 'Metro Medical Center Bayamón Puerto Rico',
 
   // Delivery (Metro Medical Center employees only) and pickup orders
-  lastCallMinutesBeforeClose: 30, // the order form's last time window ends 2:30 PM Mon–Fri (30 min before the 3:00 PM close)
+  lastCallMinutesBeforeClose: 0,  // the order form's last time window ends at closing: 2:30 – 3:00 PM Mon–Fri (owner, 2026-12-03: «last call at 3pm»)
   slotMinutes: 30,                // length of each time window offered
-  orderLeadMinutes: 30,           // today's windows ending sooner than this are greyed out. No «Lo antes posible» (owner, 2026-12-03),
-                                  // so same-day orders stop at 2:00 PM (last window 2:00 – 2:30 PM); the site says so (TFC.time.sameDayUntil)
+  orderLeadMinutes: 30,           // today's windows ending sooner than this are greyed out (no «Lo antes posible», owner 2026-12-03)…
+  lastWindowUntilClose: true,     // …except the day's last window, which can be chosen until it ends: same-day orders until 3:00 PM
+                                  // (owner, 2026-12-03). The site's «Pedidos para el mismo día … hasta las 3:00 PM» follows (TFC.time.sameDayUntil)
   maxAdvanceDays: 14,             // how far ahead an order can be scheduled
   pickupEmployeesOnly: false,     // true = pickup also requires MMC employee details
   deliveryPaused: false,          // true = «Delivery» can't be chosen on the order page (pickup keeps working); set false + publish to resume

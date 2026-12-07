@@ -199,9 +199,21 @@ window.TFC_MENU = [
           ]),
           // Owner, 2026-11-30: Carnitas (not Cerdo), same price as the old Cerdo (base 10). The sheet's «lp-potato / Cerdo» row still
           // applies to Carnitas (prices.js OPT_ALIAS), so its «No» keeps the potato hidden; renaming that Opción to «Carnitas» is optional.
-          { id: 'lp-potato', name: 'Loaded Potato', desc: { es: 'Carne, carnitas o pollo', en: 'Beef, carnitas or chicken' }, orderable: true,
-            options: [{ key: 'proteina', label: { es: 'Proteína', en: 'Protein' }, choices: ['Carne', 'Carnitas', 'Pollo'] }],
-            priceBy: 'proteina', prices: { 'Carne': 11, 'Carnitas': 10, 'Pollo': 10 } },
+          // Owner, 2026-12-07: «I'm starting tomorrow with the Mexican baked potato» → «Papa asada mexicana» (was «Loaded Potato», hidden),
+          // $10.99 with ANY protein (base 10; Carne was 11), drink included, and it comes with the same as the nachos. It stays priced per
+          // protein on purpose: the «Precios» tab has one row per protein (lp-potato / Carne, Cerdo = Carnitas, Pollo), so their «No» keep
+          // it hidden until the owner starts, and a protein that runs out can be switched off alone. The home ad and the «Nuevo» tag:
+          // config.newDish.
+          withIncludes({ id: 'lp-potato', name: 'Papa asada mexicana', orderable: true,
+            desc: { es: 'Papa asada con la proteína que quieras: carne, carnitas o pollo. Incluye queso derretido, pico de gallo, guacamole, sour cream y bebida a tu elección.',
+              en: 'Baked potato with the protein you want: beef, carnitas or chicken. Includes melted cheese, pico de gallo, guacamole, sour cream and a drink of your choice.' },
+            options: [{ key: 'proteina', label: { es: 'Proteína', en: 'Protein' }, choices: ['Carne', 'Carnitas', 'Pollo'] }, bebidaIncluida()],
+            priceBy: 'proteina', prices: { 'Carne': 10, 'Carnitas': 10, 'Pollo': 10 } }, [
+            { es: 'Queso derretido', en: 'Melted cheese' },
+            { es: 'Pico de gallo', en: 'Pico de gallo' },
+            { es: 'Guacamole', en: 'Guacamole' },
+            { es: 'Sour cream', en: 'Sour cream' },
+          ]),
           { id: 'mb-burger', name: 'Mex Burger', price: 12, orderable: true },
         ],
       },

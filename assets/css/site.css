@@ -325,6 +325,10 @@ p { margin: 0 0 1em; }
   animation: promo-in .55s cubic-bezier(.2,.8,.2,1) both;
 }
 .pz-ad[hidden] { display: none; }
+/* new-dish ad (config.newDish): the pizza ad's layout with its own drawing */
+.nd-potato { display: block; width: 100%; height: auto; filter: drop-shadow(0 8px 10px rgba(0,0,0,.35)); animation: nd-pop .7s .15s cubic-bezier(.2,.9,.25,1.15) both; }
+@keyframes nd-pop { from { opacity: 0; transform: translateY(12px) scale(.75); } }
+.pz-ad.is-slim .nd-potato { animation: none; }
 .pz-ad :focus-visible { outline-color: var(--amber); }
 .pz-inner { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 18px 34px; align-items: center; padding-top: 24px; padding-bottom: 24px; }
 .pz-art { position: relative; width: 168px; }
@@ -415,9 +419,11 @@ p { margin: 0 0 1em; }
 .soon-badge { align-self: flex-start; background: #fff; color: var(--green-deep); font-weight: 900; font-size: .78rem; letter-spacing: .6px; text-transform: uppercase; border-radius: 999px; padding: .3em .9em; margin-bottom: 12px; }
 .soon-tag { display: inline-block; vertical-align: middle; margin-left: .35em; padding: .1em .55em; border-radius: 999px; background: var(--amber-soft); color: var(--green-deep); font-size: .68rem; font-weight: 900; letter-spacing: .5px; text-transform: uppercase; line-height: 1.5; }
 /* Weekly promotion (config.weeklyPromo): tag next to a discounted dish and the crossed-out normal price in the cart */
-.promo-tag, .drop-tag { display: inline-block; vertical-align: middle; margin-left: .35em; padding: .1em .55em; border-radius: 999px; background: var(--red-deep); color: #fff; font-size: .68rem; font-weight: 900; letter-spacing: .5px; text-transform: uppercase; line-height: 1.5; white-space: nowrap; }
+.promo-tag, .drop-tag, .new-tag { display: inline-block; vertical-align: middle; margin-left: .35em; padding: .1em .55em; border-radius: 999px; background: var(--red-deep); color: #fff; font-size: .68rem; font-weight: 900; letter-spacing: .5px; text-transform: uppercase; line-height: 1.5; white-space: nowrap; }
 /* «Nuevo precio» (config.priceDrop, owner 2026-11-30): same family as .promo-tag, in green with a down arrow (the arrow is not read aloud) */
 .drop-tag { background: var(--green); }
+/* «Nuevo» (config.newDish, owner 2026-12-07): same family, in amber */
+.new-tag { background: var(--amber); color: var(--green-deep); }
 .drop-tag::before { content: '\2193\00a0'; content: '\2193\00a0' / ''; }
 .pick-right .mi-price:has(.was) { max-width: 200px; } /* the order picker: room for «antes $10.99 $8.99» on one line per option */
 .cart-price .promo-tag { margin-left: 0; }

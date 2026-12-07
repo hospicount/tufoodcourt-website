@@ -114,6 +114,12 @@
     return { opts, showWas, was: (key) => { const o = showWas && opts.find((x) => x.key === key); return o ? o.was : 0; } };
   };
   TFC.dropTag = (it) => (TFC.drop(it) ? `<span class="drop-tag">${lang === 'en' ? 'New price' : 'Nuevo precio'}</span>` : '');
+  // «Nuevo» on the dish of config.newDish, until its `until` date (Puerto Rico), while it can be ordered.
+  TFC.newTag = (it) => {
+    const n = C.newDish;
+    if (!it || !n || n.id !== it.id || it.available === false || TFC.isSoon(it.id) || (n.until && todayPR() > n.until)) return '';
+    return `<span class="new-tag">${lang === 'en' ? 'New' : 'Nuevo'}</span>`;
+  };
   // The next promo day we can still take orders for: today while same-day orders are open (before last call), otherwise the next one.
   // null = no promotion, not started yet, or the promo day is not an opening day.
   TFC.promoNext = () => {
@@ -138,7 +144,10 @@
   const priced = (it) => Object.entries(it.prices || {}).filter(([, v]) => v != null);
   // When the price option has no select (`hidden: true`, e.g. the plate while the Combo is off) the label is just the amount.
   const named = (it) => !(it.options || []).some((o) => o.key === it.priceBy && o.hidden);
+  // Every option of a dish priced by option costs the same (nachos, papa asada mexicana: one price with any protein) → one amount.
+  const flat = (it) => { const p = priced(it); return p.length > 1 && p.every(([, v]) => v === p[0][1]); };
   TFC.priceLabel = (it) => {
+    if (it.priceBy && flat(it)) return TFC.money(adjust(priced(it)[0][1], it));
     if (it.priceBy) return priced(it).map(([k, v]) => `${named(it) ? TFC.tr(k) + ' ' : ''}${TFC.money(adjust(v, it))}`).join(' · ');
     return it.price == null ? '' : TFC.money(adjust(it.price, it));
   };
@@ -155,6 +164,10 @@
       const w = drop ? drop.was(key) : 0;
       return w ? `<s class="was"><span class="sr-only">${en ? 'was ' : 'antes '}</span>${TFC.money(w)}</s> <span class="now"><span class="sr-only">${en ? 'now ' : 'ahora '}</span>${TFC.money(r)}</span>` : TFC.money(r);
     };
+    if (it.priceBy && flat(it)) { // one amount, unless the «antes» prices differ between options
+      const ps = priced(it), w0 = drop ? drop.was(ps[0][0]) : 0;
+      if (!drop || ps.every(([k]) => drop.was(k) === w0)) return on || w0 ? `<span class="var">${m(ps[0][1], ps[0][0])}</span>` : m(ps[0][1], ps[0][0]);
+    }
     if (it.priceBy) return priced(it).map(([k, v]) => `<span class="var">${named(it) ? esc(TFC.tr(k)) + ' ' : ''}${m(v, k)}</span>`).join(' <span class="sep">·</span> ');
     if (it.price == null) return '';
     return on || (drop && drop.was('')) ? `<span class="var">${m(it.price, '')}</span>` : m(it.price, '');
@@ -430,7 +443,7 @@
         ${sec.groups ? `<div class="menu-groups">${sec.groups.map((g) => `
           <div class="menu-group"><h4>${esc(TFC.pick(g.label))}</h4><ul>${g.list.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></div>`).join('')}</div>` : `
         <ul class="menu-items">${TFC.visibleItems(sec).map((it) => `
-          <li><div class="mi-row"><span class="mi-name">${esc(TFC.tr(it.name))}${soon ? '' : TFC.promoTag(it) + TFC.dropTag(it)}</span>${soon ? '' : TFC.isSoon(it.id) ? `<span class="mi-soon">${TFC.soonTag()}</span>` : `<span class="mi-price">${TFC.priceHtml(it, live) || esc(lang === 'en' ? 'counter price' : 'precio en mostrador')}</span>`}</div>${it.desc ? `<span class="mi-desc">${esc(TFC.pick(it.desc))}</span>` : ''}</li>`).join('')}</ul>`}
+          <li><div class="mi-row"><span class="mi-name">${esc(TFC.tr(it.name))}${soon ? '' : TFC.promoTag(it) + TFC.dropTag(it) + TFC.newTag(it)}</span>${soon ? '' : TFC.isSoon(it.id) ? `<span class="mi-soon">${TFC.soonTag()}</span>` : `<span class="mi-price">${TFC.priceHtml(it, live) || esc(lang === 'en' ? 'counter price' : 'precio en mostrador')}</span>`}</div>${it.desc ? `<span class="mi-desc">${esc(TFC.pick(it.desc))}</span>` : ''}</li>`).join('')}</ul>`}
       </section>`).join('');
     root.innerHTML = `
       <div class="menu-tabs">${tabs}</div>
@@ -637,17 +650,61 @@
     return true;
   }
 
-  // One big banner at the top of the home page, in this order: a weekly promo on its days (none since 2026-11-30), the price drop while it
-  // runs (config.priceDrop), the pizza ad, the catering ad. The others become slim strips under it. The catering ad runs every day
+  // ---------- home ad for a new dish (config.newDish: «Papa asada mexicana», 2026-12-08) ----------
+  // The dish while it can be ordered (menu.js + the «Precios» tab), or null.
+  function newDishItem() {
+    const n = C.newDish;
+    if (!n || !n.id) return null;
+    let found = null;
+    (window.TFC_MENU || []).forEach((st) => { if (!TFC.isSoon(st.id)) (st.sections || []).forEach((sec) => TFC.visibleItems(sec).forEach((it) => { if (it.id === n.id && it.orderable && !TFC.isSoon(it.id)) found = it; })); });
+    return found;
+  }
+  // '0' = this device last found the dish switched off: the pre-paint script in index.html then starts with the ad hidden. '1' = shown.
+  // A first visit starts hidden too (nothing is announced before the «Precios» tab says the dish is on).
+  const DISH_FLAG = 'tfc-dish-ad';
+  // Shows/hides the ad (static markup in index.html, pizza-ad styles) and fills its live bits; `slim` = a weekly-promo banner is on above
+  // it. Returns whether it shows.
+  function dishAd(slim) {
+    const el = document.querySelector('[data-dish-ad]');
+    if (!el) return false;
+    const n = C.newDish, t = todayPR();
+    const it = newDishItem();
+    const known = !C.pricesSheetId || TFC.pricesKnown === true; // the «Precios» tab (or its cached copy) has been applied
+    if (known) { try { localStorage.setItem(DISH_FLAG, it ? '1' : '0'); } catch (e) { /* storage unavailable */ } }
+    const inDates = !!(n && n.from && t >= n.from && !(n.until && t > n.until));
+    if (!inDates || !it || (!known && el.hidden)) { el.hidden = true; return false; }
+    const en = lang === 'en';
+    el.classList.toggle('is-slim', slim);
+    const regs = it.priceBy ? priced(it).map(([, v]) => adjust(v, it)) : (it.price == null ? [] : [adjust(it.price, it)]);
+    const min = regs.length ? Math.min.apply(null, regs) : null;
+    const one = regs.every((r) => r === min);
+    const price = el.querySelector('[data-nd-price]');
+    if (price) price.textContent = min == null ? '' : one ? (en ? `${TFC.money(min)} with any protein` : `${TFC.money(min)} con la proteína que quieras`) : (en ? 'From ' : 'Desde ') + TFC.money(min);
+    // The proteins that can be ordered now (a «No» row of the «Precios» tab removes one).
+    const opt = (it.options || []).find((o) => o.key === (it.priceBy || 'proteina'));
+    const list = el.querySelector('[data-nd-list]');
+    const html = (opt ? opt.choices : []).map((c) => `<li>${esc(TFC.tr(c))}</li>`).join('');
+    if (list && list.dataset.key !== html) { list.dataset.key = html; list.innerHTML = html; }
+    const fine = el.querySelector('[data-nd-fine]');
+    if (fine) fine.textContent = `${C.deliveryPaused ? (en ? 'Pickup at the counter' : 'Recogido en el mostrador') : (en ? 'Pickup or delivery' : 'Recogido o delivery')}\u00a0· ${en ? 'Prices before IVU' : 'Precios sin IVU'}`;
+    el.hidden = false;
+    return true;
+  }
+
+  // One big banner at the top of the home page, in this order: a weekly promo on its days (none since 2026-11-30), the new-dish ad
+  // (config.newDish), the price drop while it runs (config.priceDrop), the pizza ad, the catering ad. The others become slim strips
+  // under it; while the new-dish ad is on, the pizza ad steps aside (one «¡Nuevo!» at a time). The catering ad runs every day
   // (config.cateringAd). The inline pre-paint script in index.html applies the same order before the first paint; keep the two in step.
   function topBanners() {
     const promo = promoBanner();
-    const drop = dropAd(promo);
-    const pizza = pizzaAd(promo || drop);
+    const dish = dishAd(promo);
+    const drop = dropAd(promo || dish);
+    const pz = document.querySelector('[data-pizza-ad]');
+    const pizza = dish ? (pz && (pz.hidden = true), false) : pizzaAd(promo || drop);
     const ad = document.querySelector('[data-catering-ad]');
     if (!ad) return;
     ad.hidden = C.cateringAd === false;
-    ad.classList.toggle('is-slim', promo || drop || pizza);
+    ad.classList.toggle('is-slim', promo || dish || drop || pizza);
   }
   document.addEventListener('tfc:lang', topBanners);
   document.addEventListener('tfc:prices', topBanners);

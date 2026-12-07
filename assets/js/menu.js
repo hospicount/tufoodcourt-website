@@ -146,7 +146,7 @@ window.TFC_MENU = [
   {
     id: 'mexicano',
     station: { es: 'Mexicano', en: 'Mexican' },
-    tagline: { es: 'Tacos y nachos; el resto de la carta, muy pronto', en: 'Tacos and nachos; the rest of the menu, coming soon' },
+    tagline: { es: 'Tacos, nachos y más; el resto de la carta, muy pronto', en: 'Tacos, nachos and more; the rest of the menu, coming soon' },
     color: 'amber',
     sections: [
       {
@@ -276,7 +276,7 @@ window.TFC_MENU = [
     sections: [
       {
         title: { es: 'Bebidas', en: 'Drinks' },
-        note: { es: 'El plato criollo, la pizza de 10" y los tacos incluyen bebida: se escoge en las opciones del plato. Aquí puedes añadir una adicional.', en: 'The criollo plate, the 10" pizza and the tacos come with a drink, chosen in the dish\'s options. Add an extra one here.' },
+        note: { es: 'Algunos platos ya incluyen bebida: se escoge en las opciones del plato. Aquí puedes añadir una adicional.', en: 'Some dishes already come with a drink, chosen in the dish\'s options. Add an extra one here.' },
         items: TFC_BEBIDAS,
       },
     ],

@@ -698,7 +698,7 @@
       allItems = {};
       window.TFC_MENU.forEach((s) => { // stations and dishes still «Próximamente» (config.comingSoon) cannot be ordered
         if (TFC.isSoon(s.id)) return;
-        s.sections.forEach((sec) => sec.items.forEach((it) => { if (it.orderable && !TFC.isSoon(it.id)) allItems[it.id] = { ...it, station: s }; }));
+        s.sections.forEach((sec) => sec.items.forEach((it) => { if (it.orderable && !TFC.isSoon(it.id) && !TFC.notYet(it)) allItems[it.id] = { ...it, station: s }; }));
       });
     }
     indexItems();
@@ -746,7 +746,7 @@
       const s = stations.find((x) => x.id === station);
       const soon = TFC.isSoon(s.id);
       const sh = TFC.time.stationHours(s.id); // «Horario de las pizzas: 10:30 AM – 3:00 PM» (config.stationHours)
-      const pickable = (sec) => sec.items.filter((i) => i.orderable && i.available !== false);
+      const pickable = (sec) => sec.items.filter((i) => i.orderable && i.available !== false && !TFC.notYet(i));
       // `pickNote` of a section (menu.js; e.g. «La pizza de 10" incluye una bebida a tu elección»), while that section has dishes to order.
       const notes = soon ? [] : s.sections.filter((sec) => sec.pickNote && pickable(sec).some((i) => !TFC.isSoon(i.id))).map((sec) => TFC.pick(sec.pickNote));
       const list = soon ? '' : s.sections.map((sec) => pickable(sec).map((it) => TFC.isSoon(it.id) ? `

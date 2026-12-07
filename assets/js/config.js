@@ -142,8 +142,9 @@ window.TFC_CONFIG = {
   // Home page pizza ad (owner, 2026-11-24: «Today we start with the pizzas!!! … Soft opening this week»). Shown from `from` to `until`
   // (Puerto Rico dates, both days included; '' = no end). Until `softOpeningUntil` (included) it says «Soft opening esta semana» and invites
   // people to try them; afterwards «¡Nuevo en Tu Food Court!». It hides itself while 'pizza' is in comingSoon or while every pizza is «No»
-  // in the «Precios» tab (nothing to order). Only one big banner at a time, in this order: a weekly-promo banner (none now), the price-drop
-  // banner (priceDrop), this one, the catering ad; the others become slim strips under it. null = off.
+  // in the «Precios» tab (nothing to order). Only one big banner at a time, in this order: a weekly-promo banner (none now), the new-dish
+  // ad (newDish, below; while it shows, this pizza ad stays hidden), the price-drop banner (priceDrop), this one, the catering ad; the
+  // others become slim strips under it. null = off.
   pizzaAd: { from: '2026-11-24', softOpeningUntil: '2026-11-27', until: '2026-12-11' },
   // A new dish (owner, 2026-12-07: «I'm starting tomorrow with the Mexican baked potato. Create a promo»). From `from` to `until` (Puerto
   // Rico dates, both included; '' = no end) the home page shows the «¡Nuevo en Tu Food Court!» ad for the dish `id` of menu.js (its name,
@@ -151,7 +152,7 @@ window.TFC_CONFIG = {
   // keys nd.*), as the big banner: the price-drop banner and the catering ad become slim strips under it and the pizza ad steps aside.
   // The dish also carries a «Nuevo» tag in the menus until `until` (from the moment it can be ordered, even before `from`).
   // The ad and the tag hide themselves while the dish is «No» in the «Precios» tab or in comingSoon. null = off.
-  newDish: { id: 'lp-potato', from: '2026-12-08', until: '2026-12-22', station: 'mexicano' },
+  newDish: { id: 'lp-potato', from: '2026-12-08', until: '2026-12-22' },
 
   // "Hoy en la línea criolla": a Google Sheet the owner edits (one row per day, see README). Share the sheet as
   // "Anyone with the link → Viewer" (never Editor) and paste the long ID from its URL

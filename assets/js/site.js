@@ -114,11 +114,21 @@
     return { opts, showWas, was: (key) => { const o = showWas && opts.find((x) => x.key === key); return o ? o.was : 0; } };
   };
   TFC.dropTag = (it) => (TFC.drop(it) ? `<span class="drop-tag">${lang === 'en' ? 'New price' : 'Nuevo precio'}</span>` : '');
+  // The «Precios» tab's own rows are applied (prices.js pricesApplied), or the site has no sheet at all.
+  const sheetSays = () => !C.pricesSheetId || TFC.pricesApplied === true;
   // «Nuevo» on the dish of config.newDish, until its `until` date (Puerto Rico), while it can be ordered.
   TFC.newTag = (it) => {
     const n = C.newDish;
     if (!it || !n || n.id !== it.id || it.available === false || TFC.isSoon(it.id) || (n.until && todayPR() > n.until)) return '';
+    if (!sheetSays()) return ''; // nothing is announced before the «Precios» tab says the dish is on
     return `<span class="new-tag">${lang === 'en' ? 'New' : 'Nuevo'}</span>`;
+  };
+  // Before its first day, the new dish is shown only when the «Precios» tab's own rows are applied: if the sheet cannot be read (the menu
+  // then falls back to menu.js, where every dish is «on»), a dish the owner has not started yet must not appear. From `from` on it is a
+  // dish like any other.
+  TFC.notYet = (it) => {
+    const n = C.newDish;
+    return !!(it && n && n.id === it.id && n.from && todayPR() < n.from && !sheetSays());
   };
   // The next promo day we can still take orders for: today while same-day orders are open (before last call), otherwise the next one.
   // null = no promotion, not started yet, or the promo day is not an opening day.
@@ -145,7 +155,8 @@
   // When the price option has no select (`hidden: true`, e.g. the plate while the Combo is off) the label is just the amount.
   const named = (it) => !(it.options || []).some((o) => o.key === it.priceBy && o.hidden);
   // Every option of a dish priced by option costs the same (nachos, papa asada mexicana: one price with any protein) → one amount.
-  const flat = (it) => { const p = priced(it); return p.length > 1 && p.every(([, v]) => v === p[0][1]); };
+  // (Not when some option has no price, «precio en mostrador»: then each option keeps its own label.)
+  const flat = (it) => { const p = priced(it); return p.length > 1 && p.length === Object.keys(it.prices || {}).length && p.every(([, v]) => v === p[0][1]); };
   TFC.priceLabel = (it) => {
     if (it.priceBy && flat(it)) return TFC.money(adjust(priced(it)[0][1], it));
     if (it.priceBy) return priced(it).map(([k, v]) => `${named(it) ? TFC.tr(k) + ' ' : ''}${TFC.money(adjust(v, it))}`).join(' · ');
@@ -414,7 +425,7 @@
 
   // ---------- menu (home page) ----------
   // Items the owner hid in the prices sheet (Disponible = No) carry available === false; empty sections are skipped.
-  TFC.visibleItems = (sec) => (sec.items || []).filter((it) => it.available !== false);
+  TFC.visibleItems = (sec) => (sec.items || []).filter((it) => it.available !== false && !TFC.notYet(it));
   function renderMenu() {
     const root = document.querySelector('[data-menu]');
     if (!root) return;
@@ -669,7 +680,7 @@
     if (!el) return false;
     const n = C.newDish, t = todayPR();
     const it = newDishItem();
-    const known = !C.pricesSheetId || TFC.pricesKnown === true; // the «Precios» tab (or its cached copy) has been applied
+    const known = sheetSays(); // the «Precios» tab's own rows (or their cached copy) are applied: the ad needs the owner's «Si»
     if (known) { try { localStorage.setItem(DISH_FLAG, it ? '1' : '0'); } catch (e) { /* storage unavailable */ } }
     const inDates = !!(n && n.from && t >= n.from && !(n.until && t > n.until));
     if (!inDates || !it || (!known && el.hidden)) { el.hidden = true; return false; }
@@ -677,9 +688,11 @@
     el.classList.toggle('is-slim', slim);
     const regs = it.priceBy ? priced(it).map(([, v]) => adjust(v, it)) : (it.price == null ? [] : [adjust(it.price, it)]);
     const min = regs.length ? Math.min.apply(null, regs) : null;
-    const one = regs.every((r) => r === min);
+    const all = it.priceBy ? Object.keys(it.prices || {}).length : 1; // an option at counter price (no amount) is not «one price for all»
+    const one = regs.length === all && regs.every((r) => r === min);
     const price = el.querySelector('[data-nd-price]');
-    if (price) price.textContent = min == null ? '' : one ? (en ? `${TFC.money(min)} with any protein` : `${TFC.money(min)} con la proteína que quieras`) : (en ? 'From ' : 'Desde ') + TFC.money(min);
+    if (price) price.textContent = min == null ? '' : !one ? (en ? 'From ' : 'Desde ') + TFC.money(min)
+      : regs.length > 1 ? (en ? `${TFC.money(min)} with any protein` : `${TFC.money(min)} con la proteína que quieras`) : TFC.money(min);
     // The proteins that can be ordered now (a «No» row of the «Precios» tab removes one).
     const opt = (it.options || []).find((o) => o.key === (it.priceBy || 'proteina'));
     const list = el.querySelector('[data-nd-list]');

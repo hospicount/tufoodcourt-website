@@ -1209,8 +1209,24 @@
     };
     renderStatic();
     document.addEventListener('tfc:lang', () => { renderStatic(); renderPicker(); renderCart(); });
+    // A redraw the customer did not ask for (dates, sheet prices) keeps the list where they had it (on a desktop .pick-list is a scroll box)
+    // and the keyboard focus on the same button.
+    const redrawPicker = () => {
+      const oldList = picker.querySelector('.pick-list');
+      const scrollTop = oldList ? oldList.scrollTop : 0;
+      const a = document.activeElement;
+      const focusSel = a && picker.contains(a) ? (a.dataset.add ? `[data-add="${a.dataset.add}"]` : a.dataset.station ? `[data-station="${a.dataset.station}"]` : '') : '';
+      renderPicker();
+      const newList = picker.querySelector('.pick-list');
+      if (newList) newList.scrollTop = scrollTop;
+      if (focusSel) { const el = picker.querySelector(focusSel); if (el) el.focus({ preventScroll: true }); }
+    };
     // The price-drop dates (config.priceDrop) started or ended while the page was open: redraw the «Nuevo precio» tags (display only).
-    document.addEventListener('tfc:drop', () => renderPicker());
+    document.addEventListener('tfc:drop', redrawPicker);
+    // A new Puerto Rico day while the page was open (site.js resync): the «Nuevo» tag of config.newDish ends with its `until` date, and a
+    // dish held back until its `from` date appears. Re-index first, so that dish can be added (a day change only adds dishes: the cart is
+    // not touched).
+    document.addEventListener('tfc:day', () => { indexItems(); redrawPicker(); });
     // Sheet prices arrived or changed (prices.js): re-index, drop what the owner hid, clear options no longer offered,
     // redraw the picker (keeping its scroll and focus) and the cart, and tell the customer what changed.
     document.addEventListener('tfc:prices', () => {
@@ -1226,14 +1242,7 @@
         });
         normalizeLine(it, l); // e.g. a 10" pizza whose size was just cleared drops its drink
       }
-      const oldList = picker.querySelector('.pick-list');
-      const scrollTop = oldList ? oldList.scrollTop : 0;
-      const a = document.activeElement;
-      const focusSel = a && picker.contains(a) ? (a.dataset.add ? `[data-add="${a.dataset.add}"]` : a.dataset.station ? `[data-station="${a.dataset.station}"]` : '') : '';
-      renderPicker();
-      const newList = picker.querySelector('.pick-list');
-      if (newList) newList.scrollTop = scrollTop;
-      if (focusSel) { const el = picker.querySelector(focusSel); if (el) el.focus({ preventScroll: true }); }
+      redrawPicker();
       const after = cart.map((l) => linePrice(l));
       const repriced = !gone.length && !cleared.length && before.some((p, i) => p !== after[i]);
       const goneNote = gone.length ? L(`${gone.map((l) => tr(l.name)).join(', ')}: ya no está disponible y se quitó de tu pedido.`, `${gone.map((l) => tr(l.name)).join(', ')}: no longer available, removed from your order.`) : '';

@@ -472,13 +472,16 @@
     document.dispatchEvent(new CustomEvent('tfc:menu-rendered')); // criollo.js fills "hoy en la línea" if a sheet is configured
   }
   document.addEventListener('tfc:lang', renderMenu);
-  document.addEventListener('tfc:prices', () => { // sheet prices arrived or changed (prices.js): redraw, keep keyboard focus on the tab
+  // A redraw the customer did not ask for (sheet prices arrived or changed, a promo or price-drop date flipped, a new day): keep keyboard
+  // focus on the station tab.
+  const redrawMenu = () => {
     const root = document.querySelector('[data-menu]');
     const a = document.activeElement;
     const station = root && a && root.contains(a) && a.dataset.station;
     renderMenu();
     if (station) { const b = root.querySelector(`[data-station="${station}"]`); if (b) b.focus({ preventScroll: true }); }
-  });
+  };
+  document.addEventListener('tfc:prices', redrawMenu);
 
   // ---------- home banner: the weekly promotion, first thing under the header (config.weeklyPromo) ----------
   // The discounted dishes with their cheapest price, from the same menu data (and sheet prices) the menu itself uses.
@@ -722,22 +725,26 @@
   document.addEventListener('tfc:lang', topBanners);
   document.addEventListener('tfc:prices', topBanners);
   // A page left open past last call (or over midnight) flips the banners (weekly promo, price-drop and pizza-ad dates) and the menu prices
-  // and «Nuevo precio» tags when the phone comes back.
+  // and «Nuevo precio» tags when the phone comes back. A new day also re-draws the menus: the «Nuevo» tag of config.newDish ends with its
+  // `until` date (together with the ad), and a dish held back until its `from` date appears.
   let liveKey = liveIso();
-  let dayKey = todayPR(); // a new Puerto Rico day: re-draw the hours lines (the «Cerrado: …» closures move with the date)
+  let dayKey = todayPR(); // a new Puerto Rico day: re-draw the hours lines (the «Cerrado: …» closures move with the date) and the menus
+                          // (forms.js listens to 'tfc:day' for the order picker)
   let dropKey = TFC.dropOn(); // the price-drop dates started or ended: re-draw the menus (forms.js listens to 'tfc:drop' for the order picker)
   const resync = () => {
     topBanners();
-    const d = todayPR(); if (d !== dayKey) { dayKey = d; bindConfig(); }
+    const d = todayPR(), dayFlip = d !== dayKey;
+    if (dayFlip) { dayKey = d; bindConfig(); document.dispatchEvent(new CustomEvent('tfc:day')); }
     const k = liveIso(), dk = TFC.dropOn(), dropFlip = dk !== dropKey;
     if (dropFlip) { dropKey = dk; document.dispatchEvent(new CustomEvent('tfc:drop')); }
-    if (k !== liveKey || dropFlip) { liveKey = k; renderMenu(); }
+    if (k !== liveKey || dropFlip || dayFlip) { liveKey = k; redrawMenu(); }
   };
   document.addEventListener('visibilitychange', () => { if (!document.hidden) resync(); });
   window.addEventListener('pageshow', (e) => { if (e.persisted) resync(); });
   // A tab left in front (a desk computer) still flips at Friday's last call and at midnight: re-check once a minute. Cheap: the banner
-  // only redraws when its state changed, the menu only when the live promo date did.
-  if (document.querySelector('[data-promo-banner], [data-drop-ad], [data-pizza-ad], [data-menu]')) setInterval(() => { if (!document.hidden) resync(); }, 60000);
+  // only redraws when its state changed, the menu and the order picker ([data-picker], /delivery/) only when the live promo date, the
+  // price-drop state or the day did.
+  if (document.querySelector('[data-promo-banner], [data-drop-ad], [data-pizza-ad], [data-menu], [data-picker]')) setInterval(() => { if (!document.hidden) resync(); }, 60000);
 
   // ---------- boot ----------
   header();

@@ -199,7 +199,9 @@ window.TFC_MENU = [
         ],
       },
       {
-        title: { es: 'Nachos, papas y burger', en: 'Nachos, potatoes & burger' },
+        // «Nachos y papa asada» since 2026-12-07 (it was «Nachos, papas y burger» while the Mex Burger was switched off: the title promised
+        // a burger nobody could order). The Mex Burger has its own section right below, for the same reason as Burritos / Quesadillas.
+        title: { es: 'Nachos y papa asada', en: 'Nachos & baked potato' },
         items: [
           // Owner, 2026-11-24: «All proteins are available. Includes Melted Cheese, Pico de Gallo, Guacamole, Sour Cream» → Carne, Pollo and
           // Carnitas (owner's pick; the old «Cerdo» choice is gone, Carnitas is the pork). Owner, 2026-11-30: lower prices, $10.99 (base 10;
@@ -231,6 +233,13 @@ window.TFC_MENU = [
             { es: 'Guacamole', en: 'Guacamole' },
             { es: 'Sour cream', en: 'Sour cream' },
           ]),
+        ],
+      },
+      {
+        // Its own section (it sat under «Nachos, papas y burger» until 2026-12-07): hidden by its «No» row in the «Precios» tab, and a
+        // section with nothing to show is skipped, so the title appears by itself the day the owner switches the burger on.
+        title: { es: 'Burger', en: 'Burger' },
+        items: [
           { id: 'mb-burger', name: 'Mex Burger', price: 12, orderable: true },
         ],
       },

@@ -92,7 +92,7 @@ window.TFC_EN = {
   'st.criollo': 'Rice, stews and proteins that rotate every day, criollo sides and breakfast to start your shift strong.',
   'st.pizza': 'Five pizzas, 10" personal (with a drink) or 16" large. From classic cheese to the Meat Lover.',
   'st.mexTitle': 'Mexican',
-  'st.mex': 'Tacos (3 per order, with nachos and a drink), beef, chicken or carnitas nachos, and Cielito Lindo with chips. Burritos and quesadillas are coming soon.',
+  'st.mex': 'Tacos (3 per order, with nachos and a drink), burritos (with a drink), beef, chicken or carnitas nachos, and Cielito Lindo with chips. Quesadillas are coming soon.',
   'st.see': 'See menu →',
   'soon': 'Coming soon',
   'menu.eyebrow': 'Our menu',

@@ -146,7 +146,7 @@ window.TFC_MENU = [
   {
     id: 'mexicano',
     station: { es: 'Mexicano', en: 'Mexican' },
-    tagline: { es: 'Tacos, nachos y más; el resto de la carta, muy pronto', en: 'Tacos, nachos and more; the rest of the menu, coming soon' },
+    tagline: { es: 'Tacos, burritos, nachos y más; el resto de la carta, muy pronto', en: 'Tacos, burritos, nachos and more; the rest of the menu, coming soon' },
     color: 'amber',
     sections: [
       {
@@ -172,11 +172,23 @@ window.TFC_MENU = [
         ],
       },
       {
-        title: { es: 'Burritos y quesadillas', en: 'Burritos & quesadillas' },
+        title: { es: 'Burritos', en: 'Burritos' },
         items: [
-          // Owner, 2026-11-30: Carnitas (not Cerdo) here too. Both stay hidden by their whole-item «No» rows in «Precios».
-          { id: 'bu-burrito', name: 'Burrito', desc: { es: 'Carne, carnitas o pollo', en: 'Beef, carnitas or chicken' }, price: 12, orderable: true,
-            options: [{ key: 'proteina', label: { es: 'Proteína', en: 'Protein' }, choices: ['Carne', 'Carnitas', 'Pollo'] }] },
+          // Owner, 2026-12-07: «In the Mexican, the burritos are live» → $12.99 (base 12) with carne, carnitas or pollo (Carnitas, not Cerdo:
+          // owner, 2026-11-30), and it comes with a drink (owner's answer the same day: «Includes a drink»). Its whole-item row in the
+          // «Precios» tab (bu-burrito) is the switch: «Si» shows it, «No» hides it. One price for any protein, so no row per protein.
+          { id: 'bu-burrito', name: 'Burrito',
+            desc: { es: 'Burrito con la proteína que quieras: carne, carnitas o pollo. Incluye bebida a tu elección.',
+              en: 'Burrito with the protein you want: beef, carnitas or chicken. Includes a drink of your choice.' },
+            price: 12, orderable: true,
+            options: [{ key: 'proteina', label: { es: 'Proteína', en: 'Protein' }, choices: ['Carne', 'Carnitas', 'Pollo'] }, bebidaIncluida()] },
+        ],
+      },
+      {
+        // Its own section (it shared «Burritos y quesadillas» until 2026-12-07) so that the burrito does not sit under a title that
+        // promises quesadillas: a section with nothing to show is skipped. Still hidden by its whole-item «No» row in «Precios».
+        title: { es: 'Quesadillas', en: 'Quesadillas' },
+        items: [
           { id: 'qs-quesadilla', name: 'Quesadilla', desc: { es: 'Carne, carnitas o pollo', en: 'Beef, carnitas or chicken' }, price: 12, orderable: true,
             options: [{ key: 'proteina', label: { es: 'Proteína', en: 'Protein' }, choices: ['Carne', 'Carnitas', 'Pollo'] }] },
         ],

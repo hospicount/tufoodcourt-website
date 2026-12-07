@@ -146,7 +146,7 @@ window.TFC_MENU = [
   {
     id: 'mexicano',
     station: { es: 'Mexicano', en: 'Mexican' },
-    tagline: { es: 'Tacos, burritos, nachos y más; el resto de la carta, muy pronto', en: 'Tacos, burritos, nachos and more; the rest of the menu, coming soon' },
+    tagline: { es: 'Tacos, burritos, quesadillas, nachos y más; el resto de la carta, muy pronto', en: 'Tacos, burritos, quesadillas, nachos and more; the rest of the menu, coming soon' },
     color: 'amber',
     sections: [
       {
@@ -185,12 +185,17 @@ window.TFC_MENU = [
         ],
       },
       {
-        // Its own section (it shared «Burritos y quesadillas» until 2026-12-07) so that the burrito does not sit under a title that
-        // promises quesadillas: a section with nothing to show is skipped. Still hidden by its whole-item «No» row in «Precios».
+        // Its own section (it shared «Burritos y quesadillas» until 2026-12-07) so that neither dish sits under a title that promises
+        // the other while one of them is switched off: a section with nothing to show is skipped.
+        // Owner, 2026-12-07 (a few minutes after the burrito): «The quesadillas are live too» → «Same as the burrito»: $12.99 (base 12)
+        // with carne, carnitas or pollo, and it comes with a drink. Its whole-item row in the «Precios» tab (qs-quesadilla) is the switch.
         title: { es: 'Quesadillas', en: 'Quesadillas' },
         items: [
-          { id: 'qs-quesadilla', name: 'Quesadilla', desc: { es: 'Carne, carnitas o pollo', en: 'Beef, carnitas or chicken' }, price: 12, orderable: true,
-            options: [{ key: 'proteina', label: { es: 'Proteína', en: 'Protein' }, choices: ['Carne', 'Carnitas', 'Pollo'] }] },
+          { id: 'qs-quesadilla', name: 'Quesadilla',
+            desc: { es: 'Quesadilla con la proteína que quieras: carne, carnitas o pollo. Incluye bebida a tu elección.',
+              en: 'Quesadilla with the protein you want: beef, carnitas or chicken. Includes a drink of your choice.' },
+            price: 12, orderable: true,
+            options: [{ key: 'proteina', label: { es: 'Proteína', en: 'Protein' }, choices: ['Carne', 'Carnitas', 'Pollo'] }, bebidaIncluida()] },
         ],
       },
       {

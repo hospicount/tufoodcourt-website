@@ -187,6 +187,7 @@ Dueño, 2026-12-07: «I'm starting tomorrow with the Mexican baked potato. Creat
 - El plato lleva la etiqueta **«Nuevo»** en los menús hasta `until`, desde que se puede pedir (aunque sea antes de `from`).
 - Anuncio y etiqueta se esconden solos si el plato está en «No» o en `comingSoon`. Para quitarlo antes: `newDish: null`. Para otro plato nuevo más adelante: cambiar `id` y fechas, y en `index.html` el bloque «NEW DISH AD» (textos, dibujo y los dos enlaces a `?estacion=…` / `data-station-link`) con sus claves `nd.*` de `i18n.js`. Orden de los banners del home desde el 8 de dic.: promo semanal (no hay) → **plato nuevo** → «Bajamos los precios» (en franja, hasta el 14) → pizzas (escondido mientras sale el plato nuevo; termina el 11) → catering (en franja). Antes de su primer día el plato solo aparece si la pestaña «Precios» contestó y dice «Si» (si la hoja no carga, no se muestra).
 - Un plato con precio por opción en el que **todas las opciones cuestan lo mismo** (nachos, papa asada) muestra un solo precio («$10.99») en vez de repetirlo por proteína.
+- **Precio en el mostrador: $10.99, el mismo que en línea** (dueño, 2026-12-07: «The price for the papa asada is $10.99»). Es la excepción a la regla «mostrador = Precio base»: en la pestaña «Precios» la base de la papa se queda en **10** (10 × 1.038 → $10.99 en el sitio); si se escribe 10.99 el sitio mostraría $11.99.
 - Lo que NO hace el sitio: el precio del mostrador (Clover) y el letrero se cambian a mano; Instagram lo arma el generador (`lanzamientos`).
 
 ## Horario de las pizzas (`stationHours`)

@@ -250,7 +250,7 @@ window.TFC_EN = {
 
   // privacy
   'p.title': 'Privacy policy',
-  'p.lead': 'Last updated: November 1, 2026',
+  'p.lead': 'Last updated: December 7, 2026',
   'p.body': `
     <h2>Who we are</h2>
     <p>Tu Food Court LLC ("Tu Food Court", "we") operates the Tu Food Court dining hall in the Metro Medical Center food court, Bayamón, Puerto Rico, and the website tufoodcourtpr.com.</p>

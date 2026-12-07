@@ -25,6 +25,7 @@ const LOG_TAB = 'Pedidos';
 const LOG_COLUMNS = ['Recibido', 'Referencia', 'Tipo', 'Nombre', 'Teléfono', 'Email', 'Fecha', 'Hora', 'Subtotal', 'Detalle', 'Aviso a info@', 'Copia al cliente'];
 const COLUMN_FIELDS = ['Referencia', 'Tipo', 'Nombre', 'Teléfono', 'email', 'Fecha', 'Fecha del evento', 'Hora', 'Subtotal']; // everything else goes to «Detalle»
 
+const VERSION = '2026-12-07b'; // shown by doGet and in every answer: tells which code is deployed
 const SEND_CUSTOMER_COPY = false; // the page shows the confirmation number; a copy by email only if the owner asks for it
 const REF_PATTERN = /^TFC-[DRC]-\d{6}-[A-HJ-NP-Z2-9]{4}(-A\d{1,2})?$/; // «-A1», «-A2»…: an addition to an order already sent
 const VOLATILE_FIELDS = ['Reintento automático', 'Aviso']; // rows the page adds to a resend of the SAME order: not part of what makes it the same
@@ -34,14 +35,15 @@ const MAX_FIELDS = 120;
 const MAX_KEY = 60;
 const MAX_VALUE = 1000;
 const MAX_SUBJECT = 200;
-const ORDERS_PER_10_MIN = 40;    // over this the customer sees the «send by email» fallback
+const ORDERS_PER_10_MIN = 30;    // over this the relay answers «limit» and the page sends the order by FormSubmit
 const COPIES_PER_EMAIL_HOUR = 6; // over these the order still arrives, only the customer confirmation is skipped
 const COPIES_PER_HOUR = 60;
 const RESERVED_QUOTA = 25;       // daily mail quota kept for info@: customer confirmations stop first
 const DUPLICATE_SECONDS = 3600;  // the same order (same Referencia and content) inside this window is not sent twice
 const WARNING_SECONDS = 21600;   // at most one warning of each kind to info@ in this time
 
-function doGet() { return json_({ ok: true }); }
+// Open the /exec address in a browser to see which code is running: it must show this version.
+function doGet() { return json_({ ok: true, v: VERSION }); }
 
 function doPost(e) {
   try {
@@ -57,35 +59,35 @@ function handle_(raw) {
   let data;
   try { data = JSON.parse(raw); } catch (e) { return { success: false, error: 'invalid' }; }
   if (!data || typeof data !== 'object' || Array.isArray(data)) return { success: false, error: 'invalid' };
-  if (data._honey) return { success: true }; // a bot filled the hidden field: pretend it worked, send nothing
 
   const order = parseOrder_(data);
   if (!order) return { success: false, error: 'invalid' };
+  // The hidden field that robots fill. An autofill can fill it for a real customer too, so the order is never dropped: it goes to
+  // info@ with a row that says so (the limits below bound what a robot can send).
+  if (data._honey) order.fields.push(['Posible robot', 'el campo oculto del formulario venía lleno (lo llenan los robots; a veces el autocompletar del teléfono)']);
 
   const claim = claim_(order);
-  if (claim.status === 'duplicate') return { success: true, duplicate: true, ref: claim.ref };
-  if (claim.status === 'limit') warnOwnerOnce_('limit', `Se llegó al límite de ${ORDERS_PER_10_MIN} pedidos en 10 minutos. Mientras dure, los clientes ven la opción de enviar el pedido por email. Si no es un día de mucho movimiento, puede ser un bot.`);
+  if (claim.status === 'duplicate') return { success: true, duplicate: true, ref: claim.ref, v: VERSION };
+  if (claim.status === 'limit') warnOwnerOnce_('limit', `El relevo de Google llegó a su límite de ${ORDERS_PER_10_MIN} pedidos en 10 minutos. Mientras dure, los pedidos del sitio salen por FormSubmit. Si no es un día de mucho movimiento, puede ser un robot.`);
   if (claim.status !== 'ok') return { success: false, error: claim.status };
 
-  let ownerStatus = 'enviado';
   try {
     notifyOwner_(order);
   } catch (err) {
     console.error(err);
-    ownerStatus = 'FALLÓ';
+    try { logOrder_(order, 'FALLÓ', 'no enviada'); } catch (e2) { console.error(e2); }
+    try { CacheService.getScriptCache().remove(order.key); } catch (e2) { console.error(e2); }
+    return { success: false, error: 'mail' };
   }
-  const copyStatus = ownerStatus === 'enviado' ? sendCopy_(order, claim.copyAllowed) : 'no enviada';
+  // The order is in info@. From here on nothing may turn the answer into a failure (the page would send it again by FormSubmit).
+  try { CacheService.getScriptCache().put(order.key, order.ref, DUPLICATE_SECONDS); } catch (err) { console.error(err); }
   try {
-    logOrder_(order, ownerStatus, copyStatus);
+    logOrder_(order, 'enviado', sendCopy_(order, claim.copyAllowed));
   } catch (err) {
-    console.error(err); // the order already reached info@, so this is not the customer's problem, but the owner must know
-    warnOwnerOnce_('log', 'Un pedido no se pudo guardar en la hoja «Pedidos». Los avisos por email siguen llegando, pero revisa la hoja y el script.');
+    console.error(err); // the owner must know, but this is not the customer's problem
+    try { warnOwnerOnce_('log', 'Un pedido no se pudo guardar en la hoja «Pedidos». Los avisos por email siguen llegando, pero revisa la hoja y el script.'); } catch (e2) { console.error(e2); }
   }
-
-  const cache = CacheService.getScriptCache();
-  if (ownerStatus !== 'enviado') { cache.remove(order.key); return { success: false, error: 'mail' }; }
-  cache.put(order.key, order.ref, DUPLICATE_SECONDS);
-  return { success: true, ref: order.ref };
+  return { success: true, ref: order.ref, v: VERSION };
 }
 
 // ---------- request parsing: everything here came from the internet ----------

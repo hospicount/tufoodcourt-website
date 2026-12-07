@@ -9,8 +9,10 @@ window.TFC_CONFIG = {
   // Our own second channel for the same requests (owner, 2026-12-07, the morning FormSubmit was down): the /exec address of the
   // Google Apps Script in tools/pedidos-relay.gs (account admin@, bound to the private sheet «Pedidos — Tu Food Court»). It emails
   // the order to info@ and logs it in that sheet. When set, the forms try it first and fall back to FormSubmit (and back) on their
-  // own, so one service being down does not stop an order. '' = FormSubmit only.
-  formRelay: '',
+  // own, so one service being down does not stop an order. '' = FormSubmit only. Use the address exactly as Google gives it in
+  // «Implementar → Gestionar implementaciones» (https://script.google.com/macros/s/<ID>/exec, without «/a/macros/<dominio>/»); opening
+  // it in a browser must show {"ok":true,"v":"…"} (v = VERSION in the .gs: tells which code is deployed).
+  formRelay: 'https://script.google.com/macros/s/AKfycbwTAc_wFJR7277BRbe4eFFUiixQimr-GnjQd84CTDTbTR3QLCPUzXfIbMxOdHf2GmQmDA/exec',
 
   // Contact details shown on the site. Leave '' to hide a line.
   phone: '787-449-1530', // shown in the contact card, the form footers and the forms' «llámanos» messages

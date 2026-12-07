@@ -63,6 +63,9 @@
     el.setCustomValidity(!el.value.trim() || (digits >= 7 && digits <= 20) ? '' : L('Escribe un teléfono válido (ej. 787-000-0000).', 'Enter a valid phone number (e.g. 787-000-0000).'));
   }
 
+  // The hidden field robots fill. An autofill can fill it for a real customer too, so the order is never dropped: it carries this row.
+  const ROBOT_NOTE = 'el campo oculto del formulario venía lleno (lo llenan los robots; a veces el autocompletar del teléfono)';
+
   // A failed attempt keeps its Referencia: if the first try did reach the owner after all, the second email carries the same
   // code and is obviously the same order. Forgotten once an order goes through.
   const pendingRefs = {};
@@ -155,8 +158,11 @@
   const UPLOAD_MS = 60000;         // a try whose order has not left the phone by then is abandoned (and retried)
   const MAX_SENDS = 4;             // FormSubmit tries of one order when it is the only channel (1 + 3 automatic retries)
   const RETRY_WAITS = [1500, 3000, 5000];
-  const RELAY_MS = 20000;          // one try through our relay may take this long (it answers in 1–5 s)
-  const RELAY_SLOW_MS = 5000;      // a relay try that fails after this long may have been taken (see postRelay)
+  const RELAY_MS = 12000;          // the first try through our relay may take this long (it answers in 1–5 s)
+  const RELAY_AGAIN_MS = 8000;     // asking it again (the answer is then a quick «duplicate», «busy» or a real one)
+  const RELAY_SLOW_MS = 1000;      // a relay try that fails after this long may have been taken (see postRelay)
+  const BUSY_WAIT_MS = 3500;       // the relay is handling this very order: ask again after this pause…
+  const BUSY_ASKS = 4;             // …up to this many times before moving on
   const SWITCH_MS = 500;           // pause before trying the other channel
   const OFFLINE_MS = 4 * 60 * 1000; // how long to wait for a phone without signal
   const OFFLINE_POLL_MS = 5000;
@@ -230,9 +236,9 @@
   // is no «it left the phone» evidence here; instead the relay never takes the same order twice (same Referencia and content →
   // {success:true, duplicate:true}), which makes trying it again always safe.
   // A failure carries `detail` and its kind: `no` (the relay answered and did not take it: the other channel's turn), `busy` (it is
-  // handling this very order right now: ask again), `unknown` (no answer after a while: it may have taken it), `offline`, or none
-  // (it never got there).
-  function postRelay(payload) {
+  // handling this very order right now: ask again), `unknown` (no answer after RELAY_SLOW_MS: the script runs during the first
+  // hop and answers on a second one, so it may well have taken it), `offline`, or none (it failed at once: it never got there).
+  function postRelay(payload, timeoutMs) {
     return new Promise((resolve, reject) => {
       const t0 = Date.now();
       let settled = false;
@@ -247,7 +253,7 @@
       };
       xhr.open('POST', C.formRelay);
       xhr.setRequestHeader('Content-Type', 'text/plain;charset=utf-8');
-      xhr.timeout = RELAY_MS;
+      xhr.timeout = timeoutMs;
       xhr.onload = () => {
         let data = null;
         try { data = JSON.parse(xhr.responseText || 'null'); } catch (e) { data = null; } // an HTML error page of Google's: the script did not run
@@ -278,18 +284,18 @@
       const order = two ? ['relay', 'relay', 'fs', 'relay', 'fs', 'fs'] : Array(MAX_SENDS).fill('fs');
       const closed = { relay: false, fs: false }; // that channel answered «no»
       const last = { relay: null, fs: null };
-      let sends = 0, step = 0, wake = null, anyOut = false, relayUnknown = false;
+      let sends = 0, step = 0, wake = null, anyOut = false, relayUnknown = false, relayTries = 0, busyAsks = 0;
       const kick = () => { if (wake) wake(); };
       window.addEventListener('online', kick); // the signal is back: try now instead of waiting out the pause
-      const end = (r) => { window.removeEventListener('online', kick); resolve(r); };
+      // Whatever the ending («no signal» included): if some try may have arrived, the failure says so (never «no salió» + email).
+      const end = (r) => { window.removeEventListener('online', kick); if (r.fail && (anyOut || relayUnknown)) r.fail.uncertain = true; resolve(r); };
       const pause = (ms) => new Promise((r) => { wake = r; setTimeout(r, ms); }).then(() => { wake = null; });
       const next = () => { while (step < order.length && closed[order[step]]) step += 1; return order[step]; };
       const failed = (err) => {
         if (err.offline || navigator.onLine === false) return offlineErr();
         const e = new Error(err.message);
         e.detail = two ? [last.relay && 'Google: ' + last.relay.detail, last.fs && 'FormSubmit: ' + last.fs.detail].filter(Boolean).join(' · ') : err.detail;
-        if (anyOut || relayUnknown) e.uncertain = true;
-        else if ([last.relay, last.fs].every((x) => !x || x.no || x.final)) e.final = true;
+        if (!(anyOut || relayUnknown) && [last.relay, last.fs].every((x) => !x || x.no || x.final)) e.final = true;
         return e;
       };
       (async () => {
@@ -302,12 +308,14 @@
           }
           const ch = next();
           step += 1;
-          const body = sends ? { ...payload, 'Reintento automático': `intento ${sends + 1} del mismo pedido (falló la conexión): si te llega más de una vez con la misma Referencia, es el mismo pedido` } : payload;
+          let body = sends ? { ...payload, 'Reintento automático': `intento ${sends + 1} del mismo pedido (falló la conexión): si te llega más de una vez con la misma Referencia, es el mismo pedido` } : payload;
+          // An order that goes out by FormSubmit because our relay failed says so, so a relay that stopped working does not go unnoticed.
+          if (ch === 'fs' && last.relay) body = { ...body, 'Relevo de Google': `no respondió bien (${last.relay.detail}); este pedido salió por FormSubmit` };
           sends += 1;
           const track = { upAt: 0, hiddenAt: 0 };
           hooks.attempt(track);
           try {
-            if (ch === 'relay') await postRelay(body); else await postOnce(body, track, hooks.uploaded);
+            if (ch === 'relay') { relayTries += 1; await postRelay(body, relayTries === 1 ? RELAY_MS : RELAY_AGAIN_MS); } else await postOnce(body, track, hooks.uploaded);
             return end({ ok: true });
           } catch (err) {
             last[ch] = err;
@@ -318,6 +326,12 @@
             } else {
               if (err.unknown || err.busy) relayUnknown = true; // it may have it: a later answer from the relay settles it
               else if (err.no) { relayUnknown = false; closed.relay = true; } // it would have said «duplicate» if it had it
+            }
+            if (err.busy && busyAsks < BUSY_ASKS) { // it is mailing this very order: wait and ask again (the answer will be «duplicate»), without using up a try
+              busyAsks += 1; step -= 1;
+              hooks.wait(err);
+              await pause(BUSY_WAIT_MS);
+              continue;
             }
             const to = next();
             if (!to) return end({ fail: failed(err) });
@@ -1359,8 +1373,9 @@
             : `🛵 Delivery MMC ${ref} — ${f.nombre} (${f.departamento}) · ${shortDate} · ${f.ventana}`,
           _template: 'table',
           _captcha: 'false',
-          _honey: f._honey || '',
+          _honey: '', // never sent filled: FormSubmit would silently drop the order (see «Posible robot» below)
           Referencia: ref,
+          ...(f._honey ? { 'Posible robot': ROBOT_NOTE } : {}),
           ...(resent ? { Aviso: 'este mismo pedido ya se había intentado enviar desde este teléfono: si ya tienes esta Referencia, es el mismo pedido' } : {}),
           ...(adding ? { 'Adición a': `${sent.ref} (pedido ya enviado: esto se SUMA a ese pedido)` } : {}),
           Tipo: (adding ? 'ADICIÓN a un pedido ya enviado — ' : '') + (pickup ? 'Recogido en el mostrador' : 'Delivery — empleado Metro Medical Center'),
@@ -1507,8 +1522,9 @@
           _subject: `🍽️ Catering ${ref} — ${f.nombre} · ${f.invitados} pers.${total ? ' · ' + total : ''} · ${f.fecha_evento}`,
           _template: 'table',
           _captcha: 'false',
-          _honey: f._honey || '',
+          _honey: '',
           Referencia: ref,
+          ...(f._honey ? { 'Posible robot': ROBOT_NOTE } : {}),
           Tipo: 'Catering a presupuesto del cliente',
           Nombre: f.nombre,
           'Teléfono': f.telefono,

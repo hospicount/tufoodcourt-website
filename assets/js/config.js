@@ -9,6 +9,10 @@ window.TFC_CONFIG = {
 
   // Contact details shown on the site. Leave '' to hide a line.
   phone: '787-449-1530', // shown in the contact card, the form footers and the forms' «llámanos» messages
+  // When an order cannot be sent from the page, its message offers buttons that open the customer's own app with the whole order
+  // already written, addressed to `phone` (owner, 2026-12-07: that number takes WhatsApp and text messages). false = no button.
+  orderByWhatsApp: true,
+  orderBySms: true,
   email: 'info@tufoodcourtpr.com',
   instagram: 'tufoodcourt', // handle without the @ (owner opened the account 2026-11-27): footer «Contacto», the home «Visítanos» card and the /qr/ sign; also update "sameAs" in the JSON-LD of index.html
   facebook: '',       // TODO

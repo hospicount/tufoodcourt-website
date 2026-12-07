@@ -284,8 +284,8 @@
   }
   // The messages of a send that did not end on the confirmation screen (see deliver). `kind`: 'wait' (still trying on its own),
   // 'sending' (trying again after a 'wait'), 'late' (a sure «no» after the confirmation was on screen) or nothing (a sure «no»).
-  // Never «intenta de nuevo»: the phone and the number first; the email that is already written only when the order surely did
-  // not arrive (otherwise a second copy could pile up).
+  // Never «intenta de nuevo»: one-tap buttons that open the customer's own WhatsApp, text messages or email with the order already
+  // written, then the phone and the number. Email only when the order surely did not arrive (it would look like a second order).
   function problemHtml(built, err, kind) {
     const detail = err && err.detail;
     const { what, lo, to } = words(built);
@@ -307,30 +307,52 @@
         `<strong>We couldn't prepare your ${what} on the page.</strong> ${call} and we'll take it by phone.${note}`);
     }
     const body = built.plain + (detail ? `\n\n[${L('Error al enviar desde la página', 'Error sending from the page')}: ${detail}]` : '');
-    const mail = `mailto:${esc(C.email)}?subject=${encodeURIComponent(built.payload._subject)}&body=${encodeURIComponent(body)}`;
-    const email = (offline) => (offline
-      ? L(`, o cuando tengas señal <a href="${mail}">mándanos el email</a> que ya va escrito con todo`, `, or once you have signal <a href="${mail}">send us the email</a> that is already written with everything`)
-      : L(`, o <a href="${mail}">mándanos el email</a> que ya va escrito con todo`, `, or <a href="${mail}">send us the email</a> that is already written with everything`));
+    const mail = `mailto:${esc(C.email)}?subject=${encodeURIComponent(built.payload._subject)}&amp;body=${encodeURIComponent(body)}`;
+    // The customer can still send the order with their own apps, pre-written (owner, 2026-12-07: 787-449-1530 takes WhatsApp and
+    // text messages). App links (whatsapp://, sms:, mailto:): nothing goes anywhere until the customer presses send in that app.
+    // The message is in Spanish whatever the page language: the kitchen reads it.
+    const fem = !!(built.addon || built.what === 'solicitud');
+    const whatEs = built.addon ? 'adición' : built.what === 'solicitud' ? 'solicitud' : 'pedido';
+    const digits = String(C.phone || '').replace(/\D/g, '');
+    const intl = digits.length === 10 ? '1' + digits : digits; // Puerto Rico numbers: +1
+    const alt = (check, offline) => {
+      const text = encodeURIComponent(`${check ? `Hola, quiero confirmar si llegó mi ${whatEs} ${built.payload.Referencia} de la página:` : `Hola, la página no pudo enviar mi ${whatEs}. Aquí va:`}\n\n${built.payload._subject}\n${body}`);
+      const b = (href, label, cls) => `<a class="btn btn-sm ${cls}" href="${href}">${label}</a>`;
+      const wa = C.orderByWhatsApp && intl ? b(`whatsapp://send?phone=${intl}&amp;text=${text}`, 'WhatsApp', 'btn-green') : '';
+      const sms = C.orderBySms && intl ? b(`sms:+${intl}?&amp;body=${text}`, L('Mensaje de texto', 'Text message'), 'btn-green') : '';
+      const em = check ? '' : b(mail, 'Email', 'btn-amber'); // not when it may have arrived: an email would look like a second order
+      return `<span class="alt-send">${offline ? sms + wa + em : wa + sms + em}</span>`;
+    };
+    const callOr = (tail) => (tel ? L(`O llámanos al ${tel}${num}${tail[0]}.`, `Or call us at ${tel}${num}${tail[1]}.`) : '');
+    const take = [` y ${lo} tomamos por teléfono`, ` and we'll take it by phone`];
+    const tap = L(`Envíanos${lo} con un toque, ya va escrit${fem ? 'a' : 'o'} con todo:`, 'Send it with one tap, it is already written with everything:');
     if (err && err.uncertain) { // some try had left the phone: it may have arrived after all, so no email copy
+      const ask = L(`Pregúntanos con un toque (lleva tu número):`, 'Ask us with one tap (it carries your number):');
+      const check = [` y ${lo} revisamos`, ` and we'll check it`];
       return kind === 'late'
-        ? L(`<strong>No pudimos confirmar que tu ${what} ${ref} llegó ${to}.</strong> ${call}${num} y ${lo} revisamos.${note}`,
-            `<strong>We couldn't confirm that your ${what} ${ref} reached ${to}.</strong> ${call}${num} and we'll check it.${note}`)
-        : L(`<strong>No pudimos confirmar que tu ${what} llegó ${to}.</strong> ${call}${num} y ${lo} revisamos.${note}`,
-            `<strong>We couldn't confirm that your ${what} reached ${to}.</strong> ${call}${num} and we'll check it.${note}`);
+        ? L(`<strong>No pudimos confirmar que tu ${what} ${ref} llegó ${to}.</strong> ${ask}${alt(true)}${callOr(check)}${note}`,
+            `<strong>We couldn't confirm that your ${what} ${ref} reached ${to}.</strong> ${ask}${alt(true)}${callOr(check)}${note}`)
+        : L(`<strong>No pudimos confirmar que tu ${what} llegó ${to}.</strong> ${ask}${alt(true)}${callOr(check)}${note}`,
+            `<strong>We couldn't confirm that your ${what} reached ${to}.</strong> ${ask}${alt(true)}${callOr(check)}${note}`);
     }
+    const off = !!(err && err.offline);
+    const how = off
+      ? L(`Envíanos${lo} por mensaje de texto (funciona sin internet) o, cuando tengas señal, por WhatsApp o email; ya va escrit${fem ? 'a' : 'o'} con todo:`,
+          'Send it by text message (works without internet) or, once you have signal, by WhatsApp or email; it is already written with everything:')
+      : tap;
     if (kind === 'late') {
-      return L(`<strong>Tu ${what} ${ref} no llegó ${to}:</strong> al final el sistema de pedidos no ${lo} recibió. ${call}${num} y ${lo} tomamos por teléfono${email(err && err.offline)}.${note}`,
-        `<strong>Your ${what} ${ref} did not reach ${to}:</strong> in the end the ordering system did not get it. ${call}${num} and we'll take it by phone${email(err && err.offline)}.${note}`);
+      return L(`<strong>Tu ${what} ${ref} no llegó ${to}:</strong> al final el sistema de pedidos no ${lo} recibió. ${how}${alt(false, off)}${callOr(take)}${note}`,
+        `<strong>Your ${what} ${ref} did not reach ${to}:</strong> in the end the ordering system did not get it. ${how}${alt(false, off)}${callOr(take)}${note}`);
     }
     if (err && err.final) {
-      return L(`<strong>El sistema de pedidos no aceptó tu ${what}.</strong> ${call}${num} y ${lo} tomamos por teléfono${email(false)}.${note}`,
-        `<strong>The ordering system did not accept your ${what}.</strong> ${call}${num} and we'll take it by phone${email(false)}.${note}`);
+      return L(`<strong>El sistema de pedidos no aceptó tu ${what}.</strong> ${tap}${alt(false)}${callOr(take)}${note}`,
+        `<strong>The ordering system did not accept your ${what}.</strong> ${tap}${alt(false)}${callOr(take)}${note}`);
     }
-    return err && err.offline
-      ? L(`<strong>Tu ${what} no salió: tu teléfono no tiene señal.</strong> ${call}${num}${email(true)}.${note}`,
-          `<strong>Your ${what} did not go out: your phone has no signal.</strong> ${call}${num}${email(true)}.${note}`)
-      : L(`<strong>Tu ${what} no salió: no logramos conectar con el sistema de pedidos.</strong> ${call}${num} y ${lo} tomamos por teléfono${email(false)}.${note}`,
-          `<strong>Your ${what} did not go out: we couldn't reach the ordering system.</strong> ${call}${num} and we'll take it by phone${email(false)}.${note}`);
+    return off
+      ? L(`<strong>Tu ${what} no salió: tu teléfono no tiene señal.</strong> ${how}${alt(false, true)}${callOr(take)}${note}`,
+          `<strong>Your ${what} did not go out: your phone has no signal.</strong> ${how}${alt(false, true)}${callOr(take)}${note}`)
+      : L(`<strong>Tu ${what} no salió: no logramos conectar con el sistema de pedidos.</strong> ${tap}${alt(false)}${callOr(take)}${note}`,
+          `<strong>Your ${what} did not go out: we couldn't reach the ordering system.</strong> ${tap}${alt(false)}${callOr(take)}${note}`);
   }
   function showProblem(form, built, err, kind, quiet) {
     const box = form.querySelector('[data-form-error]');

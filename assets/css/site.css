@@ -663,6 +663,9 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
 .done .ref-label { margin: 0 0 6px; font-weight: 800; color: var(--green); }
 .done .send-status { margin: -6px auto 16px; font-weight: 800; font-size: .92rem; color: var(--green-deep); }
 .form-error.is-info { background: var(--amber-soft); color: var(--green-deep); }
+/* «No salió»: one-tap buttons (WhatsApp, text message, email) with the order already written. */
+.form-error .alt-send { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.form-error .alt-send .btn { text-decoration: none; }
 /* A sure «no» after the confirmation was on screen (forms.js): the panel becomes that message. */
 .done.is-late > .done-icon, .done.is-late > h2, .done.is-late .ref-label, .done.is-late .ref, .done.is-late [data-i18n="d.done"],
 .done.is-late [data-i18n="c.done"], .done.is-late .addon-note, .done.is-late [data-add-more] { display: none; }

@@ -266,7 +266,7 @@ window.TFC_EN = {
     </ul>
     <p>We don't use your information for marketing without your consent, and we don't sell it or share it with third parties for their own purposes.</p>
     <h2>How it is transmitted and stored</h2>
-    <p>Forms are relayed through the form service <a href="https://formsubmit.co" target="_blank" rel="noopener">FormSubmit</a>, which delivers the content to our mailbox. The information stays in our email and is kept only as long as needed to handle your request and meet accounting obligations.</p>
+    <p>Forms reach us two ways: through our Google Workspace account (the order arrives in our mailbox and is logged in a private spreadsheet of ours) and, as a backup, through the form service <a href="https://formsubmit.co" target="_blank" rel="noopener">FormSubmit</a>, which delivers the content to our mailbox. If the page cannot send your order, it offers to let you send it yourself by WhatsApp, text message or email: in that case it travels through that app of yours. The information is kept only as long as needed to handle your request and meet accounting obligations.</p>
     <h2>Your rights</h2>
     <p>You can ask us at any time to correct or delete your information by writing to <a data-cfg-mail href="#"></a>. If you are under 18, please have an adult send the request for you.</p>
     <h2>Changes</h2>

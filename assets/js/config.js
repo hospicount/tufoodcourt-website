@@ -6,6 +6,11 @@ window.TFC_CONFIG = {
   // Inbox that receives delivery + catering requests (FormSubmit relays the form to this address;
   // the first submission sends a one-time activation email to it that must be clicked).
   formEmail: 'info@tufoodcourtpr.com',
+  // Our own second channel for the same requests (owner, 2026-12-07, the morning FormSubmit was down): the /exec address of the
+  // Google Apps Script in tools/pedidos-relay.gs (account admin@, bound to the private sheet «Pedidos — Tu Food Court»). It emails
+  // the order to info@ and logs it in that sheet. When set, the forms try it first and fall back to FormSubmit (and back) on their
+  // own, so one service being down does not stop an order. '' = FormSubmit only.
+  formRelay: '',
 
   // Contact details shown on the site. Leave '' to hide a line.
   phone: '787-449-1530', // shown in the contact card, the form footers and the forms' «llámanos» messages

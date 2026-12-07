@@ -153,8 +153,11 @@
   const SLOW_MS = 5000;            // then the button says «no cierres esta página»
   const ATTEMPT_MS = 120000;       // one try may run this long
   const UPLOAD_MS = 60000;         // a try whose order has not left the phone by then is abandoned (and retried)
-  const MAX_SENDS = 4;             // tries of one order in all (1 + 3 automatic retries)
+  const MAX_SENDS = 4;             // FormSubmit tries of one order when it is the only channel (1 + 3 automatic retries)
   const RETRY_WAITS = [1500, 3000, 5000];
+  const RELAY_MS = 20000;          // one try through our relay may take this long (it answers in 1–5 s)
+  const RELAY_SLOW_MS = 5000;      // a relay try that fails after this long may have been taken (see postRelay)
+  const SWITCH_MS = 500;           // pause before trying the other channel
   const OFFLINE_MS = 4 * 60 * 1000; // how long to wait for a phone without signal
   const OFFLINE_POLL_MS = 5000;
   const LEAVE_MAX_MS = 15000;      // a link tapped while the order is still finishing waits at most this long
@@ -222,19 +225,73 @@
   // How long a try's order has been out of the phone with the page in the foreground (0 if it has not left yet).
   const visibleOut = (track) => (track && track.upAt ? (track.hiddenAt && track.hiddenAt > track.upAt ? track.hiddenAt : Date.now()) - track.upAt : 0);
   const offlineErr = () => { const e = new Error('offline'); e.offline = true; e.detail = L('el teléfono no tiene señal', 'the phone has no signal'); return e; };
-  // Tries until it is in or there is a sure «no». hooks.attempt(track) = a try is leaving (see postOnce for `track`);
-  // hooks.uploaded() = its order left the phone;
-  // hooks.wait(err) = it did not get through and another try comes soon (or the phone has no signal).
-  // Resolves {ok} (FormSubmit said yes), {maybe: err} (it may well have arrived: counts as sent) or {fail: err} (a sure «no»;
-  // err.uncertain when some try had left the phone and got no answer, so it may have arrived after all).
+  // One try through our own relay (config.formRelay: the Google Apps Script of tools/pedidos-relay.gs). The request is a «simple»
+  // one on purpose (text/plain, no upload listeners): the browser then sends no preflight, which Apps Script cannot answer. So there
+  // is no «it left the phone» evidence here; instead the relay never takes the same order twice (same Referencia and content →
+  // {success:true, duplicate:true}), which makes trying it again always safe.
+  // A failure carries `detail` and its kind: `no` (the relay answered and did not take it: the other channel's turn), `busy` (it is
+  // handling this very order right now: ask again), `unknown` (no answer after a while: it may have taken it), `offline`, or none
+  // (it never got there).
+  function postRelay(payload) {
+    return new Promise((resolve, reject) => {
+      const t0 = Date.now();
+      let settled = false;
+      const xhr = new XMLHttpRequest();
+      const finish = (fn, v) => { if (settled) return; settled = true; fn(v); };
+      const err = (msg, detail) => { const e = new Error(msg); e.detail = detail; e.relay = true; return e; };
+      const lost = (timedOut) => {
+        const e = err(timedOut ? 'timeout' : 'network', timedOut ? L('el servicio tardó demasiado', 'the service took too long') : L('sin conexión con el servicio', 'no connection to the service'));
+        if (timedOut || Date.now() - t0 >= RELAY_SLOW_MS) e.unknown = true;
+        else if (navigator.onLine === false) e.offline = true;
+        finish(reject, e);
+      };
+      xhr.open('POST', C.formRelay);
+      xhr.setRequestHeader('Content-Type', 'text/plain;charset=utf-8');
+      xhr.timeout = RELAY_MS;
+      xhr.onload = () => {
+        let data = null;
+        try { data = JSON.parse(xhr.responseText || 'null'); } catch (e) { data = null; } // an HTML error page of Google's: the script did not run
+        if (xhr.status >= 200 && xhr.status < 300 && data && data.success === true) return finish(resolve, data);
+        const why = data && typeof data.error === 'string' ? data.error.slice(0, 40) : 'HTTP ' + xhr.status;
+        const e = err('relay: ' + why, why);
+        if (why === 'busy') e.busy = true; else e.no = true;
+        finish(reject, e);
+      };
+      xhr.onerror = () => lost(false);
+      xhr.onabort = () => lost(false);
+      xhr.ontimeout = () => lost(true);
+      try { xhr.send(JSON.stringify(payload)); } catch (e) { lost(false); }
+    });
+  }
+  // Sends until the order is in or there is a sure «no», through two independent channels when config.formRelay is set: our relay
+  // first (twice: asking it again is always safe), then FormSubmit, and back, so one service being down (FormSubmit's 521 on
+  // 2026-12-07) no longer stops an order. A channel that answers «no» is not asked again. Without a relay: FormSubmit, MAX_SENDS tries.
+  // hooks.attempt(track) = a try is leaving (see postOnce for `track`); hooks.uploaded() = its order left the phone (FormSubmit
+  // tries only); hooks.wait(err) = it did not get through and another try comes soon (or the phone has no signal).
+  // Resolves {ok} (a channel said yes), {maybe: err} (it may well have arrived: counts as sent) or {fail: err} (nothing got through;
+  // err.final when every channel that was tried refused it, err.uncertain when some try may have arrived after all, err.detail
+  // names what each channel last said).
   function deliver(payload, hooks) {
     return new Promise((resolve) => {
       const t0 = Date.now();
-      let sends = 0, wake = null, anyOut = false;
+      const two = !!C.formRelay;
+      const order = two ? ['relay', 'relay', 'fs', 'relay', 'fs', 'fs'] : Array(MAX_SENDS).fill('fs');
+      const closed = { relay: false, fs: false }; // that channel answered «no»
+      const last = { relay: null, fs: null };
+      let sends = 0, step = 0, wake = null, anyOut = false, relayUnknown = false;
       const kick = () => { if (wake) wake(); };
       window.addEventListener('online', kick); // the signal is back: try now instead of waiting out the pause
-      const end = (r) => { window.removeEventListener('online', kick); if (r.fail && anyOut) r.fail.uncertain = true; resolve(r); };
+      const end = (r) => { window.removeEventListener('online', kick); resolve(r); };
       const pause = (ms) => new Promise((r) => { wake = r; setTimeout(r, ms); }).then(() => { wake = null; });
+      const next = () => { while (step < order.length && closed[order[step]]) step += 1; return order[step]; };
+      const failed = (err) => {
+        if (err.offline || navigator.onLine === false) return offlineErr();
+        const e = new Error(err.message);
+        e.detail = two ? [last.relay && 'Google: ' + last.relay.detail, last.fs && 'FormSubmit: ' + last.fs.detail].filter(Boolean).join(' · ') : err.detail;
+        if (anyOut || relayUnknown) e.uncertain = true;
+        else if ([last.relay, last.fs].every((x) => !x || x.no || x.final)) e.final = true;
+        return e;
+      };
       (async () => {
         for (;;) {
           if (navigator.onLine === false) { // no signal: nothing can leave, so don't spend a try on it
@@ -243,17 +300,30 @@
             await pause(OFFLINE_POLL_MS);
             continue;
           }
+          const ch = next();
+          step += 1;
           const body = sends ? { ...payload, 'Reintento automático': `intento ${sends + 1} del mismo pedido (falló la conexión): si te llega más de una vez con la misma Referencia, es el mismo pedido` } : payload;
           sends += 1;
           const track = { upAt: 0, hiddenAt: 0 };
           hooks.attempt(track);
-          try { await postOnce(body, track, hooks.uploaded); return end({ ok: true }); } catch (err) {
-            if (err.uploaded && !err.answered) anyOut = true; // it left the phone and no answer came back: it may have arrived
-            if (err.final) return end({ fail: err });
-            if (err.maybeSent) return end({ maybe: err });
-            if (sends >= MAX_SENDS) return end({ fail: err.offline || navigator.onLine === false ? offlineErr() : err });
+          try {
+            if (ch === 'relay') await postRelay(body); else await postOnce(body, track, hooks.uploaded);
+            return end({ ok: true });
+          } catch (err) {
+            last[ch] = err;
+            if (ch === 'fs') {
+              if (err.uploaded && !err.answered) anyOut = true; // it left the phone and no answer came back: it may have arrived
+              if (err.maybeSent) return end({ maybe: err });
+              if (err.final) closed.fs = true;
+            } else {
+              if (err.unknown || err.busy) relayUnknown = true; // it may have it: a later answer from the relay settles it
+              else if (err.no) { relayUnknown = false; closed.relay = true; } // it would have said «duplicate» if it had it
+            }
+            const to = next();
+            if (!to) return end({ fail: failed(err) });
             hooks.wait(err);
-            if (!err.offline) await pause(RETRY_WAITS[sends - 1] || RETRY_WAITS[RETRY_WAITS.length - 1]); // offline: the loop waits for the signal
+            if (err.offline) continue; // the loop waits for the signal
+            await pause(to !== ch ? SWITCH_MS : RETRY_WAITS[Math.min(sends - 1, RETRY_WAITS.length - 1)]); // the other service needs no back-off
           }
         }
       })();

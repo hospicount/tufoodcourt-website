@@ -695,7 +695,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
 .is-addon .lbl-addon { display: inline; }
 .is-addon [data-addon-hide] { display: none; }
 .is-addon legend .n { display: none; }
-.addon-banner .link-btn { display: block; margin-top: 8px; padding: 8px 0; background: none; border: 0; color: var(--red-deep); font: inherit; font-weight: 800; text-decoration: underline; cursor: pointer; }
+.addon-banner .link-btn, .cart-notice .link-btn { display: block; margin-top: 8px; padding: 8px 0; background: none; border: 0; color: var(--red-deep); font: inherit; font-weight: 800; text-decoration: underline; cursor: pointer; }
+.cart-notice .link-btn { min-height: 44px; } /* «Cambiar a recogido»: an easy tap target */
 
 /* ---------- prose ---------- */
 .prose { max-width: 760px; margin: 0 auto; }

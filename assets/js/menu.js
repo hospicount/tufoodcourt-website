@@ -129,9 +129,12 @@ window.TFC_MENU = [
         // Pizza by the slice (owner, 2026-12-14: «Add Pizza By the Slice! 2.99 only cheese or pepperoni»). $2.99 + IVU is the price online
         // AND at the counter, hence `exact: true` (the +% / .99 rule would add a dollar). No drink included. Priced by flavor, both the same,
         // on purpose: each flavor has its own «Precios» row (pz-slice / Queso, pz-slice / Pepperoni) and its «No» hides just that flavor.
+        // Counter pickup only (owner, 2026-12-14): `pickupOnly` on the dish makes forms.js hold a delivery order that has it.
         title: { es: 'Por pedazo', en: 'By the slice' },
+        note: { es: 'La pizza por pedazo es solo para recoger en el mostrador: no va por delivery.', en: 'Pizza by the slice is counter pickup only: no delivery.' },
+        pickNote: { es: 'La pizza por pedazo es solo para recoger en el mostrador: no va por delivery.', en: 'Pizza by the slice is counter pickup only: no delivery.' },
         items: [
-          { id: 'pz-slice', name: 'Pizza por pedazo', orderable: true, exact: true,
+          { id: 'pz-slice', name: 'Pizza por pedazo', orderable: true, exact: true, pickupOnly: true,
             // Names only the flavors on sale: prices.js takes a flavor marked «No» out of `choices`.
             get desc() {
               const on = this.options[0].choices;

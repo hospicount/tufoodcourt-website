@@ -901,6 +901,8 @@
       const goWin = list.querySelector('[data-go-window]'); // «Elige otra hora» in the station-hours notice: jump up to the time field
       if (goWin) goWin.addEventListener('click', (e) => { e.preventDefault(); win.scrollIntoView(scrollOpts()); win.focus({ preventScroll: true }); });
       if (limitNoticeText && live) live.textContent += ` ${limitNoticeText}`;
+      drawPickupNotice();
+      if (pickupClash() && live) live.textContent += ` ${pickupText()}`;
       list.querySelectorAll('.cart-line').forEach((row) => {
         const l = cart.find((x) => x.uid === row.dataset.uid);
         const qty = row.querySelector('input[type=number]');
@@ -1012,7 +1014,46 @@
         ? L('Ambas opciones son exclusivas para empleados de Metro Medical Center.', 'Both options are exclusively for Metro Medical Center employees.')
         : L('El delivery es exclusivo para empleados de Metro Medical Center. El recogido en el mostrador está abierto a todo el mundo.', 'Delivery is exclusively for Metro Medical Center employees. Pickup at the counter is open to everyone.');
     }
-    modeBox.addEventListener('change', applyMode);
+    modeBox.addEventListener('change', () => { applyMode(); drawPickupNotice(true); });
+
+    // Dishes that are counter pickup only (menu.js `pickupOnly`: pizza by the slice). The mode is never changed for the customer (they
+    // would wait for a delivery that is not coming): a notice above the cart offers the switch, and check() holds a delivery order.
+    const pickupOnlyNames = () => [...new Set(cart.filter((l) => allItems[l.id] && allItems[l.id].pickupOnly).map((l) => tr(l.name)))].join(', ');
+    const pickupClash = () => !isPickup() && !!pickupOnlyNames();
+    function pickupText() {
+      const who = pickupOnlyNames();
+      return adding
+        ? L(`${who}: solo para recoger en el mostrador, y tu pedido es de delivery. Quítala de esta adición y haz un pedido aparte para recoger.`,
+          `${who}: counter pickup only, and your order is a delivery. Remove it from this addition and place a separate pickup order.`)
+        : L(`${who}: solo para recoger en el mostrador, no va por delivery. Cambia a recogido o quítala de tu pedido.`,
+          `${who}: counter pickup only, not for delivery. Switch to pickup or remove it from your order.`);
+    }
+    function drawPickupNotice(say) {
+      const old = list.querySelector('[data-pickup-notice]');
+      if (old) old.remove();
+      if (!pickupClash()) return;
+      const box = document.createElement('p');
+      box.className = 'field-error cart-notice';
+      box.dataset.pickupNotice = '';
+      box.tabIndex = -1; // focusable when a send is held and there is no button (an addition)
+      box.textContent = pickupText();
+      if (!adding) {
+        const go = document.createElement('button');
+        go.type = 'button';
+        go.className = 'link-btn';
+        go.textContent = L('Cambiar a recogido', 'Switch to pickup');
+        go.addEventListener('click', () => {
+          const radio = modeBox.querySelectorAll('input')[1];
+          radio.checked = true;
+          radio.dispatchEvent(new Event('change', { bubbles: true }));
+          if (live) live.textContent = L('Cambiado a recogido en el mostrador.', 'Switched to pickup at the counter.');
+          cartTitle.focus();
+        });
+        box.append(' ', go);
+      }
+      list.prepend(box);
+      if (say && live) live.textContent = pickupText();
+    }
 
     // Owner switch (config.deliveryPaused): the Delivery option stays visible but can't be chosen, and a notice says why;
     // pickup keeps working. An addition to a delivery order already sent keeps its frozen details (it never reads this radio).
@@ -1320,6 +1361,14 @@
         if (!cart.length) {
           cartErr.hidden = false;
           if (fieldsOk) { cartErr.scrollIntoView(scrollOpts()); cartTitle.focus({ preventScroll: true }); }
+          return false;
+        }
+        if (pickupClash()) { // a pickup-only dish on a delivery order (or added to one): the notice above the cart says what to do
+          drawPickupNotice();
+          if (live) live.textContent = pickupText();
+          // Bring the notice itself into view (centring the whole list would push it off screen on a longer order) and focus its button.
+          const note = list.querySelector('[data-pickup-notice]');
+          if (fieldsOk && note) { note.scrollIntoView(scrollOpts()); (note.querySelector('button') || note).focus({ preventScroll: true }); }
           return false;
         }
         if (adding && addonOut(cartLimit())) { // e.g. a pizza added to an order for 8:00 AM: the notice above the cart (syncLimit) says what to do

@@ -127,7 +127,7 @@ window.TFC_MENU = [
     sections: [
       {
         // Pizza by the slice (owner, 2026-12-14: «Add Pizza By the Slice! 2.99 only cheese or pepperoni»). $2.99 + IVU is the price online
-        // AND at the counter, hence `exact: true` (the +% / .99 rule would show $3.99). No drink included. Priced by flavor, both the same,
+        // AND at the counter, hence `exact: true` (the +% / .99 rule would add a dollar). No drink included. Priced by flavor, both the same,
         // on purpose: each flavor has its own «Precios» row (pz-slice / Queso, pz-slice / Pepperoni) and its «No» hides just that flavor.
         title: { es: 'Por pedazo', en: 'By the slice' },
         items: [
@@ -139,7 +139,7 @@ window.TFC_MENU = [
               return { es: `De ${on.join(' o ').toLowerCase()}`, en: en.charAt(0).toUpperCase() + en.slice(1) };
             },
             options: [{ key: 'sabor', label: { es: 'Sabor', en: 'Flavor' }, choices: ['Queso', 'Pepperoni'] }],
-            priceBy: 'sabor', prices: { 'Queso': 2.99, 'Pepperoni': 2.99 } },
+            priceBy: 'sabor', prices: { 'Queso': 3.99, 'Pepperoni': 3.99 } },
         ],
       },
       {

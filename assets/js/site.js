@@ -483,6 +483,17 @@
   };
   document.addEventListener('tfc:prices', redrawMenu);
 
+  // Home copy about one dish ([data-on-sale="<menu.js id>"]: «También por pedazo: …») hides while that dish is off («Precios» tab «No»);
+  // [data-desc-of="<id>"] inside it repeats the dish's line, so the card only names the flavors on sale.
+  const onSaleCopy = () => document.querySelectorAll('[data-on-sale]').forEach((el) => {
+    let dish = null;
+    (window.TFC_MENU || []).forEach((s) => (s.sections || []).forEach((sec) => TFC.visibleItems(sec).forEach((it) => { if (it.id === el.dataset.onSale) dish = it; })));
+    el.hidden = !dish;
+    if (dish) el.querySelectorAll('[data-desc-of]').forEach((d) => { d.textContent = TFC.pick(dish.desc).toLowerCase(); });
+  });
+  document.addEventListener('tfc:lang', onSaleCopy);
+  document.addEventListener('tfc:prices', onSaleCopy);
+
   // ---------- home banner: the weekly promotion, first thing under the header (config.weeklyPromo) ----------
   // The discounted dishes with their cheapest price, from the same menu data (and sheet prices) the menu itself uses.
   function promoDishes() {
@@ -623,12 +634,13 @@
     return a.softOpeningUntil && t <= a.softOpeningUntil ? 'soft' : 'new';
   };
   // The pizzas that can be ordered now (menu.js + the «Precios» tab: «No» hides one) and the lowest site price among them (null = none priced).
+  // Whole pizzas only (priced by size): the ad talks about 10" and 16", so the $2.99 slice is neither in its list nor in its «Desde».
   function pizzaOffer() {
     const st = (window.TFC_MENU || []).find((s) => s.id === 'pizza');
     const names = [];
     let min = null;
     if (st) (st.sections || []).forEach((sec) => TFC.visibleItems(sec).forEach((it) => {
-      if (!it.orderable || TFC.isSoon(it.id)) return;
+      if (!it.orderable || TFC.isSoon(it.id) || it.priceBy !== 'tamano') return;
       names.push(TFC.tr(it.name));
       const regs = it.priceBy ? priced(it).map(([, v]) => adjust(v, it)) : (it.price == null ? [] : [adjust(it.price, it)]);
       regs.forEach((r) => { if (min == null || r < min) min = r; });

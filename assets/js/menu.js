@@ -1,7 +1,7 @@
 // Tu Food Court — menu data. Source: "MENU CON PRECIOS BAYAMON.xlsx" (2026-10-28).
 // Prices are in USD before IVU. `price` is a flat price; `priceBy` + `prices` make the price depend on one option
 // (e.g. pizza size). `price: null` = not priced yet (shown as "precio en mostrador", excluded from the subtotal).
-// `exact: true` = show the price exactly as written, skipping the +% / round-up-to-.99 rule (drinks).
+// `exact: true` = show the price exactly as written, skipping the +% / round-up-to-.99 rule (drinks, pizza by the slice).
 // An option with `hidden: true` has no select: its first choice is picked automatically and it is left out of order texts;
 // when it is also the `priceBy` option the price shows without the option name (the criollo plate while the Combo is off).
 // `orderable` items appear in the delivery/pickup picker. `options` render as required selects on each cart line.
@@ -116,9 +116,32 @@ window.TFC_MENU = [
   {
     id: 'pizza',
     station: { es: 'Pizza', en: 'Pizza' },
-    tagline: { es: '10" personal (con bebida) o 16" grande', en: '10" personal (with a drink) or 16" large' },
+    // Says «Por pedazo» only while the slice is on sale (prices.js marks pz-slice unavailable when the «Precios» tab says «No»).
+    get tagline() {
+      const slice = this.sections.some((sec) => sec.items.some((it) => it.id === 'pz-slice' && it.available !== false));
+      return slice
+        ? { es: 'Por pedazo, 10" personal (con bebida) o 16" grande', en: 'By the slice, 10" personal (with a drink) or 16" large' }
+        : { es: '10" personal (con bebida) o 16" grande', en: '10" personal (with a drink) or 16" large' };
+    },
     color: 'red',
     sections: [
+      {
+        // Pizza by the slice (owner, 2026-12-14: «Add Pizza By the Slice! 2.99 only cheese or pepperoni»). $2.99 + IVU is the price online
+        // AND at the counter, hence `exact: true` (the +% / .99 rule would show $3.99). No drink included. Priced by flavor, both the same,
+        // on purpose: each flavor has its own «Precios» row (pz-slice / Queso, pz-slice / Pepperoni) and its «No» hides just that flavor.
+        title: { es: 'Por pedazo', en: 'By the slice' },
+        items: [
+          { id: 'pz-slice', name: 'Pizza por pedazo', orderable: true, exact: true,
+            // Names only the flavors on sale: prices.js takes a flavor marked «No» out of `choices`.
+            get desc() {
+              const on = this.options[0].choices;
+              const en = on.map((f) => (f === 'Queso' ? 'cheese' : f.toLowerCase())).join(' or ');
+              return { es: `De ${on.join(' o ').toLowerCase()}`, en: en.charAt(0).toUpperCase() + en.slice(1) };
+            },
+            options: [{ key: 'sabor', label: { es: 'Sabor', en: 'Flavor' }, choices: ['Queso', 'Pepperoni'] }],
+            priceBy: 'sabor', prices: { 'Queso': 2.99, 'Pepperoni': 2.99 } },
+        ],
+      },
       {
         title: { es: 'Las pizzas', en: 'The pizzas' },
         note: { es: 'Precios 10" / 16". La de 10" incluye una bebida a tu elección.', en: 'Prices 10" / 16". The 10" comes with a drink of your choice.' },

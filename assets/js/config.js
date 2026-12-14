@@ -89,7 +89,8 @@ window.TFC_CONFIG = {
   // before IVU). Owner rule (2026-10-28): add 3.8% to every base price, then round UP to the next .99
   // (e.g. $11.99 → $12.45 → $12.99). Set percent to 0 and rounding to 'none' to show the base prices exactly as listed.
   // If you change this rule, also update the «Precio en el sitio» formula in the sheet (it only previews the rule).
-  // Exception: items with `exact: true` in menu.js (the drinks: $1.50 / water $1.00) are shown exactly as written, with no % and no rounding.
+  // Exception: items with `exact: true` in menu.js (the drinks: $1.50 / water $1.00; the pizza slice: $2.99) are shown exactly as written,
+  // with no % and no rounding.
   priceAdjustPercent: 3.8,
   priceRounding: 'up99', // 'up99' | 'none'
   // Weekly promotion: OFF since 2026-11-30 (owner: lower prices every day replace «Viernes de ensaladas −50%», which ran from

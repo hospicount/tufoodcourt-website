@@ -66,7 +66,7 @@ Cada solicitud trae un número de referencia (`TFC-D-aammdd-XXXX` delivery, `TFC
 3. En Squarespace DNS: **borrar primero los registros A / CNAME por defecto de Squarespace** (si quedan, Pages falla de forma intermitente y no emite el certificado), luego añadir registros `A` del apex a `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153` y `CNAME www → hospicount.github.io`. Activar "Enforce HTTPS" en Pages cuando valide el certificado (puede tardar hasta 24 h).
 
 ## Caché
-Los `<script>`/`<link>` llevan `?v=20261207f`. Cuando cambies cualquier archivo de `assets/js` (`config.js`, `menu.js`, `i18n.js`, `forms.js`, `site.js`, `prices.js`, `criollo.js`) o el CSS, sube ese número en los 7 HTML (buscar y reemplazar) para que los teléfonos que ya visitaron el sitio reciban la versión nueva de inmediato.
+Los `<script>`/`<link>` llevan `?v=20261214a`. Cuando cambies cualquier archivo de `assets/js` (`config.js`, `menu.js`, `i18n.js`, `forms.js`, `site.js`, `prices.js`, `criollo.js`) o el CSS, sube ese número en los 7 HTML (buscar y reemplazar) para que los teléfonos que ya visitaron el sitio reciban la versión nueva de inmediato.
 
 ## Vista previa local
 ```bash
@@ -190,6 +190,14 @@ Dueño, 2026-12-07: «I'm starting tomorrow with the Mexican baked potato. Creat
 - **Precio en el mostrador: $10.99, el mismo que en línea** (dueño, 2026-12-07: «The price for the papa asada is $10.99»). Es la excepción a la regla «mostrador = Precio base»: en la pestaña «Precios» la base de la papa se queda en **10** (10 × 1.038 → $10.99 en el sitio); si se escribe 10.99 el sitio mostraría $11.99.
 - Lo que NO hace el sitio: el precio del mostrador (Clover) y el letrero se cambian a mano; Instagram lo arma el generador (`lanzamientos`).
 
+## Pizza por pedazo (`pz-slice`), 14 de diciembre de 2026
+Dueño, 2026-12-14: «Add Pizza By the Slice! 2.99 only cheese or pepperoni». **«Pizza por pedazo»** (EN «Pizza by the slice»), solo **queso o pepperoni**, **$2.99 + IVU en línea y en el mostrador**, **sin bebida**, se pide en línea para recogido o delivery y con el mismo horario de las pizzas (10:30 AM – 3:00 PM). Sale en su propia sección «Por pedazo», la primera de la estación Pizza.
+- **Precio:** lleva `exact: true` en `menu.js`, así que se muestra tal cual, sin el 3.8% ni el .99 (con la regla saldría $3.99). En «Precios» su `Precio base` es el precio final.
+- **Filas de «Precios»** (una por sabor, para apagar cada uno por separado): `pz-slice` · `Pizza` · `Pizza por pedazo` · `Queso` (y otra con `Pepperoni`) · `Precio base` **2.99** · `Precio en el sitio` = la fórmula que repite la base, como en las bebidas (`=IF(ISNUMBER(E2),IF(E2=0,"mostrador",E2),"")`, con el número de su fila) · `Disponible` **Si**. Sin esas filas el pedazo **está a la venta** con los valores de `menu.js`: al publicar el código ya se puede pedir. `No` en una fila quita ese sabor del menú y del formulario (queda «Queso $2.99»); `No` en las dos quita el plato.
+- El anuncio de pizzas del home habla solo de las pizzas enteras (10" y 16"): el pedazo no entra en su lista ni en su «Desde $…» (`pizzaOffer()` en `site.js`).
+- En el home, la frase «También por pedazo.» de la tarjeta de Pizza (`data-on-sale="pz-slice"` en `index.html`) y el «Por pedazo» del lema de la pestaña Pizza (`menu.js`) se esconden mientras el pedazo esté apagado. El párrafo principal del home no lo menciona.
+- El pedazo no entra en la tarjeta de pizzas de Instagram (el generador nombra las cinco pizzas enteras) ni lleva etiqueta «Nuevo» (`config.newDish` sigue siendo la papa asada).
+
 ## Horario de las pizzas (`stationHours`)
 Dueño, 2026-11-24: «The pizza hours are from 10:30am up to 3pm». `stationHours` en `config.js` da a una estación (o a un plato, por su id de `menu.js`) un horario dentro del horario del local: `pizza: { from: '10:30', until: '15:00', label: { es: 'las pizzas', en: 'pizzas' } }`. Quitar la entrada quita el límite.
 - **Formulario de pedidos**: si el carrito lleva una pizza, la lista de horas solo ofrece ventanas dentro de ese horario: desde **10:30 – 11:00 AM** hasta **2:30 – 3:00 PM** (la última termina `lastCallMinutesBeforeClose` antes del `until`, igual que el horario del local). Las horas de antes no se muestran y la nota debajo explica por qué. Si el cliente ya había escogido, por ejemplo, 8:00 – 8:30 AM y luego añade una pizza, esa hora se quita, el carrito dice «Las pizzas se sirven de 10:30 AM a 3:00 PM, así que la hora que habías elegido (8:00 – 8:30 AM) ya no sirve. Elige otra hora.» (con enlace al campo de la hora) y, si quita la pizza, la hora vuelve sola.
@@ -225,7 +233,7 @@ La pestaña **Criollo** del menú y el formulario de pedidos muestran «Hoy en l
 
 ## Precios y disponibilidad (Google Sheet)
 
-Los precios del menú y de los pedidos se controlan desde la pestaña **«Precios»** de la misma hoja de Google («Menú criollo — Tu Food Court», ID en `pricesSheetId` / `pricesSheetTab` de `assets/js/config.js`). `assets/js/prices.js` la lee al abrir la página (antes de dibujar el menú y el formulario) y sobrescribe los precios base de `menu.js`; el recargo del 3.8% y el redondeo a .99 se siguen aplicando igual (salvo las bebidas, que llevan `exact: true`: ver «Bebidas» más abajo).
+Los precios del menú y de los pedidos se controlan desde la pestaña **«Precios»** de la misma hoja de Google («Menú criollo — Tu Food Court», ID en `pricesSheetId` / `pricesSheetTab` de `assets/js/config.js`). `assets/js/prices.js` la lee al abrir la página (antes de dibujar el menú y el formulario) y sobrescribe los precios base de `menu.js`; el recargo del 3.8% y el redondeo a .99 se siguen aplicando igual (salvo las bebidas y la pizza por pedazo, que llevan `exact: true`: ver «Bebidas» más abajo y «Pizza por pedazo»).
 
 - **Una fila por plato**; los platos con precio por opción (pizza 10"/16", con/sin pollo, estilo de nachos…) tienen **una fila por opción**. Columnas: `Código` · `Estación` · `Plato` · `Opción` · `Precio base` · `Precio en el sitio` · `Disponible`. Los títulos no se renombran (si falta uno, el sitio lo avisa en la consola y aplica solo la otra columna).
 - El dueño solo cambia **`Precio base`** (sin IVU, sin el recargo, **con punto decimal**: `11.99`) y **`Disponible`**. `Código` y `Opción` son la conexión con `menu.js` (ids `pz-queso`, `cr-plato`…; opciones iguales a `choices`): no se tocan. `Estación` y `Plato` son solo informativos (si `Plato` no coincide con el `Código`, la consola avisa y el precio se aplica igualmente al plato del `Código`).

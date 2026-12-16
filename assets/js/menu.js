@@ -292,11 +292,12 @@ window.TFC_MENU = [
         title: { es: 'Ensaladas', en: 'Salads' },
         items: [
           // Owner, 2026-11-30: lower prices — Caesar $8.99 / $11.99 (base 8 / 11, was 10 / 13), Chef Salad $10.99 / $12.99 (base 10 / 12, was 11 / 13).
-          { id: 'en-caesar', name: 'Caesar', desc: { es: 'Sola o con pollo', en: 'Plain or with chicken' }, orderable: true,
-            options: [{ key: 'pollo', label: { es: 'Pollo', en: 'Chicken' }, choices: ['Sin pollo', 'Con pollo'] }],
+          // Owner, 2026-12-16: «The Salads also include drink». Both, with or without chicken. Price unchanged.
+          { id: 'en-caesar', name: 'Caesar', desc: { es: 'Sola o con pollo. Incluye bebida a tu elección.', en: 'Plain or with chicken. Includes a drink of your choice.' }, orderable: true,
+            options: [{ key: 'pollo', label: { es: 'Pollo', en: 'Chicken' }, choices: ['Sin pollo', 'Con pollo'] }, bebidaIncluida()],
             priceBy: 'pollo', prices: { 'Sin pollo': 8, 'Con pollo': 11 } },
-          { id: 'en-chef', name: 'Chef Salad', desc: { es: 'Sola o con pollo', en: 'Plain or with chicken' }, orderable: true,
-            options: [{ key: 'pollo', label: { es: 'Pollo', en: 'Chicken' }, choices: ['Sin pollo', 'Con pollo'] }],
+          { id: 'en-chef', name: 'Chef Salad', desc: { es: 'Sola o con pollo. Incluye bebida a tu elección.', en: 'Plain or with chicken. Includes a drink of your choice.' }, orderable: true,
+            options: [{ key: 'pollo', label: { es: 'Pollo', en: 'Chicken' }, choices: ['Sin pollo', 'Con pollo'] }, bebidaIncluida()],
             priceBy: 'pollo', prices: { 'Sin pollo': 10, 'Con pollo': 12 } },
         ],
       },

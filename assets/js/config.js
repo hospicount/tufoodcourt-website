@@ -34,7 +34,7 @@ window.TFC_CONFIG = {
   // «No» in the «Precios» tab. Chicken nachos opened 2026-11-24 as the «Pollo» choice of the nachos.)
   comingSoon: [
     'catering-tacos',                           // the «Barra de tacos» option of the catering form stays disabled (the owner has not opened taco bars for catering)
-    'po-flan', 'po-tres-leches',                // desserts (available now: fruit salad, Choco Fudge Cake and Bizcocho de zanahoria)
+    'po-flan',                                  // dessert not on sale yet (Tres leches left this list on 2026-12-16, owner: it is available)
   ],
 
   // Opening hours — single source for the footer, the "Visítanos" card and the order time windows.

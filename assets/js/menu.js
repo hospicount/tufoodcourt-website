@@ -23,6 +23,9 @@ const TFC_FRUTAS = { id: 'de-frutas', name: 'Ensalada de frutas', price: 7, orde
 const TFC_BEBIDAS = [
   { id: 'bb-coca', name: 'Coca-Cola', price: 1.5 },
   { id: 'bb-coca-zero', name: 'Coca-Cola Zero', price: 1.5 },
+  { id: 'bb-diet-coke', name: 'Diet Coke', price: 1.5 },          // these three: owner, 2026-12-16 («I have available drinks: Coco Rico, Diet Coke, Fanta China»)
+  { id: 'bb-fanta-china', name: 'Fanta China', price: 1.5 },
+  { id: 'bb-coco-rico', name: 'Coco Rico', price: 1.5 },
   { id: 'bb-kola', name: 'Kola Champagne', price: 1.5 },
   { id: 'bb-agua-botella', name: 'Agua', price: 1 },
   { id: 'bb-malta', name: 'Malta India Light', price: 1.5 },
@@ -314,7 +317,7 @@ window.TFC_MENU = [
         items: [
           TFC_FRUTAS,
           { id: 'po-flan', name: 'Flan de guava y queso', price: 6, orderable: true },
-          { id: 'po-tres-leches', name: 'Tres leches', price: 5, orderable: true }, // owner, 2026-11-30: $5.99 (base 5, was 7); still «Próximamente» (comingSoon)
+          { id: 'po-tres-leches', name: 'Tres leches', price: 5, orderable: true }, // owner, 2026-11-30: $5.99 (base 5, was 7); on sale since 2026-12-16 (out of comingSoon)
           { id: 'po-choco', name: 'Choco Fudge Cake', price: 6, orderable: true },      // owner, 2026-11-30: $6.99 (base 6, was 8)
           { id: 'po-carrot', name: 'Bizcocho de zanahoria', price: 6, orderable: true }, // added 2026-11-11 as «Carrot Cake» at $8.99 (base 8); owner, 2026-12-01: Spanish name (EN «Carrot Cake», i18n.js) and $6.99 (base 6), «Precios» row added
         ],

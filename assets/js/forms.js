@@ -719,6 +719,16 @@
       (it.options || []).forEach((o) => { if (!isOn(o, l)) l.opts[o.key] = ''; });
       const names = (it.includes || []).map((x) => x.es);
       l.sin = (Array.isArray(l.sin) ? l.sin : []).filter((n, i, a) => names.includes(n) && a.indexOf(n) === i);
+      // A dish with `build` (the baked potato): toppings in menu order, an extra portion only for a topping that is chosen, extra protein only
+      // while the dish sells it. Anything else (a line saved before the dish changed) is dropped.
+      const b = it.build;
+      if (b) {
+        const all = b.toppings.map((x) => x.es);
+        const has = (a, n) => Array.isArray(a) && a.includes(n);
+        l.tops = all.filter((n) => has(l.tops, n));
+        l.xt = l.tops.filter((n) => has(l.xt, n));
+        l.xp = !!l.xp && !!b.extraProtein;
+      } else { delete l.tops; delete l.xt; delete l.xp; }
     }
     // «Carne, Roja, Coca-Cola; sin guacamole, sin sour cream»: the chosen values of the options that apply, then «con todo» or what is
     // left out. forKitchen = Spanish (the email to the owner); otherwise the customer's language.
@@ -734,7 +744,17 @@
         if (!removing(o, l)) { prep.push(forKitchen ? 'con todo' : L('con todo', 'everything on it')); return; }
         leftOut(it, l).forEach((x) => prep.push(forKitchen ? `sin ${x.es.toLowerCase()}` : L(`sin ${x.es.toLowerCase()}`, `no ${x.en.toLowerCase()}`)));
       });
-      return main.join(', ') + (main.length && prep.length ? '; ' : '') + prep.join(', ');
+      let out = main.join(', ') + (main.length && prep.length ? '; ' : '') + prep.join(', ');
+      if (it.build) { // «con queso derretido, bacon; extra bacon; proteína extra» (menu order; the kitchen reads Spanish)
+        const nm = (x) => (forKitchen || TFC.lang() !== 'en' ? x.es : x.en).toLowerCase();
+        const byName = (n) => it.build.toppings.find((x) => x.es === n);
+        const tops = (l.tops || []).map(byName).filter(Boolean), xt = (l.xt || []).map(byName).filter(Boolean);
+        const seg = [tops.length ? (forKitchen ? 'con ' : L('con ', 'with ')) + tops.map(nm).join(', ') : (forKitchen ? 'sin toppings' : L('sin toppings', 'no toppings'))];
+        if (xt.length) seg.push(xt.map((x) => 'extra ' + nm(x)).join(', ')); // «extra bacon, extra guacamole» (the same word in both languages)
+        if (l.xp) seg.push(forKitchen ? 'proteína extra' : L('proteína extra', 'extra protein'));
+        out += (out ? '; ' : '') + seg.join('; ');
+      }
+      return out;
     }
 
     function renderPicker() {
@@ -793,15 +813,17 @@
         window.TFC_MENU.forEach((s) => s.sections.forEach((sec) => sec.items.forEach((it) => { if (TFC.isSoon(s.id) || TFC.isSoon(it.id)) soonIds.add(it.id); })));
         const soonNames = [], goneNames = [];
         let lostOption = false; // a saved choice that is no longer offered (e.g. a nachos style that was removed) comes back blank: say so
+        let lostBuild = false;  // a baked potato saved before it was built from toppings (2026-12-17) comes back with none ticked: say so
         saved.cart.forEach((l) => {
           const it = l && allItems[l.id];
+          if (it && it.build && !Array.isArray(l.tops)) lostBuild = true;
           if (!it || it.available === false) { // the 'tfc:prices' handler reconciles anything the sheet changes later
             if (l && l.name) (soonIds.has(l.id) && !it ? soonNames : goneNames).push(tr(String(l.name)));
             return;
           }
           const opts = {};
           (it.options || []).forEach((o) => { const v = l.opts && l.opts[o.key]; if (o.choices.includes(v)) opts[o.key] = v; else { opts[o.key] = autoValue(o); if (v && !o.hidden) lostOption = true; } });
-          const line = { uid: Math.random().toString(36).slice(2), id: l.id, name: it.name, qty: Math.max(1, Math.min(99, parseInt(l.qty, 10) || 1)), opts, sin: l.sin, note: String(l.note || '').slice(0, 140) };
+          const line = { uid: Math.random().toString(36).slice(2), id: l.id, name: it.name, qty: Math.max(1, Math.min(99, parseInt(l.qty, 10) || 1)), opts, sin: l.sin, tops: l.tops, xt: l.xt, xp: l.xp, note: String(l.note || '').slice(0, 140) };
           normalizeLine(it, line);
           cart.push(line);
         });
@@ -810,6 +832,7 @@
           soonNames.length ? L(`${soonNames.join(', ')}: ${soonNames.length > 1 ? 'llegan' : 'llega'} muy pronto; por ahora se quitó de tu pedido.`, `${soonNames.join(', ')}: coming soon; removed from your order for now.`) : '',
           goneNames.length ? L(`${goneNames.join(', ')}: ya no está disponible y se quitó de tu pedido.`, `${goneNames.join(', ')}: no longer available, removed from your order.`) : '',
           lostOption ? L('Una opción de tu pedido ya no está disponible; elige otra.', 'An option in your order is no longer available; choose another.') : '',
+          lostBuild ? L('Las papas asadas ahora se arman con los toppings que quieras: marca los tuyos.', 'Baked potatoes are now built with the toppings you want: tick yours.') : '',
         ].filter(Boolean).join(' ');
       } catch (e) { /* storage unavailable or an older format */ }
     }
@@ -829,7 +852,7 @@
       else {
         const opts = {};
         (it.options || []).forEach((o) => { opts[o.key] = autoValue(o); }); // customer must choose (no silent defaults), except hidden options
-        line = { uid: Math.random().toString(36).slice(2), id, name: it.name, qty: 1, opts, sin: [], note: '' }; // sin = included items left out
+        line = { uid: Math.random().toString(36).slice(2), id, name: it.name, qty: 1, opts, sin: [], tops: [], xt: [], xp: false, note: '' }; // sin = included items left out; tops / xt / xp = a `build` dish's toppings, extra portions, extra protein
         cart.push(line);
       }
       cartErr.hidden = true;
@@ -894,6 +917,7 @@
               <label class="sin-item"><input type="checkbox" name="cart-sin" value="${esc(x.es)}"${l.sin.includes(x.es) ? ' checked' : ''}> ${esc(L('Sin ', 'No ') + (TFC.lang() === 'en' ? x.en : x.es).toLowerCase())}</label>`).join('')}
             </div>
           </fieldset>` : ''}
+          ${it.build ? buildHtml(it, l, name) : ''}
           <input name="cart-note" class="cart-note" type="text" maxlength="140" value="${esc(l.note)}" aria-label="${L('Nota', 'Note')}: ${name}"
             placeholder="${esc(it.notePh ? TFC.pick(it.notePh) : L('Nota (opcional): sin cebolla, extra salsa…', 'Note (optional): no onion, extra sauce…'))}">
         </div>`;
@@ -916,6 +940,7 @@
           l.sin = [...row.querySelectorAll('[name=cart-sin]:checked')].map((x) => x.value);
           syncLine(row, l); lineErrors(row); saveCart();
         }));
+        row.querySelectorAll('[name=cart-top], [name=cart-xt], [name=cart-xp]').forEach((c) => c.addEventListener('change', () => { readBuild(row, l); refreshTotals(); }));
         syncLine(row, l);
         row.querySelector('.cart-note').addEventListener('input', (e) => { l.note = e.target.value; saveCart(); });
         // Enter inside a cart field must not submit the whole form.
@@ -957,12 +982,44 @@
       });
     }
 
+    // The toppings / extras of a dish with `build` (menu.js): a checkbox per topping, an «Extra» box that only works for a topping that is
+    // ticked, and one «Proteína extra» box. Nothing is required: a plain potato with just its protein is allowed.
+    function buildHtml(it, l, name) {
+      const b = it.build, en = TFC.lang() === 'en';
+      const nm = (x) => (en ? x.en : x.es);
+      return `<fieldset class="cart-build" data-build>
+            <legend>${L('Tus toppings: todos incluidos en el precio', 'Your toppings: all included in the price')}<span class="sr-only">: ${name}</span></legend>
+            <div class="build-list">${b.toppings.map((x) => { const on = l.tops.includes(x.es); return `
+              <div class="build-row">
+                <label class="sin-item"><input type="checkbox" name="cart-top" value="${esc(x.es)}"${on ? ' checked' : ''}> ${esc(nm(x))}</label>
+                <label class="build-extra"><input type="checkbox" name="cart-xt" value="${esc(x.es)}"${l.xt.includes(x.es) ? ' checked' : ''}${on ? '' : ' disabled'} aria-label="${esc('Extra +' + TFC.money(b.extraTopping) + ': ' + nm(x))}"> ${L('Extra', 'Extra')} +${TFC.money(b.extraTopping)}</label>
+              </div>`; }).join('')}
+            </div>
+            ${b.extraProtein ? `<label class="sin-item build-protein"><input type="checkbox" name="cart-xp"${l.xp ? ' checked' : ''}> ${L('Proteína extra', 'Extra protein')} +${TFC.money(b.extraProtein)}</label>` : ''}
+          </fieldset>`;
+    }
+    // Reads the boxes back into the line (menu order), switching an «Extra» box off and disabling it when its topping is not ticked.
+    function readBuild(row, l) {
+      const it = allItems[l.id];
+      if (!it || !it.build) return;
+      const checked = (nm) => new Set([...row.querySelectorAll(`[name=${nm}]:checked`)].map((i) => i.value));
+      const tops = checked('cart-top');
+      row.querySelectorAll('[name=cart-xt]').forEach((x) => { const has = tops.has(x.value); x.disabled = !has; if (!has) x.checked = false; });
+      const xt = checked('cart-xt');
+      const xp = row.querySelector('[name=cart-xp]');
+      l.tops = it.build.toppings.map((x) => x.es).filter((n) => tops.has(n));
+      l.xt = l.tops.filter((n) => xt.has(n));
+      l.xp = !!(xp && xp.checked);
+    }
+
     // ----- prices -----
     // The date the order is FOR (the weekly promotion follows it); an addition keeps the date of the order it adds to.
     const orderISO = () => (adding && sent.f ? sent.f.fecha : ((form.querySelector('[name=fecha]') || {}).value || ''));
     const promoLine = (l) => TFC.promoApplies(allItems[l.id], orderISO());
-    function regularLine(l) { const u = TFC.price(allItems[l.id], l.opts); return u == null ? u : Math.round(u * l.qty * 100) / 100; }
-    function linePrice(l) { const u = TFC.price(allItems[l.id], l.opts, orderISO()); return u == null ? u : Math.round(u * l.qty * 100) / 100; }
+    // The unit price plus what the customer's extras add (TFC.addons: the baked potato's extra toppings / protein); null / undefined pass through.
+    const withAddons = (l, u) => (typeof u === 'number' ? Math.round((u + TFC.addons(allItems[l.id], l)) * 100) / 100 : u);
+    function regularLine(l) { const u = withAddons(l, TFC.price(allItems[l.id], l.opts)); return u == null ? u : Math.round(u * l.qty * 100) / 100; }
+    function linePrice(l) { const u = withAddons(l, TFC.price(allItems[l.id], l.opts, orderISO())); return u == null ? u : Math.round(u * l.qty * 100) / 100; }
     // « (promo viernes −50%; normal $7.99)» after a discounted line. forKitchen = Spanish (the email to the owner).
     function promoNote(l, forKitchen) {
       const p = linePrice(l);

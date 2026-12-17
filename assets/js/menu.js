@@ -10,6 +10,10 @@
 // `includes` = what comes with a dish, as { es, en } names (owner, 2026-11-24): the dish gets a required «Preparación» select
 // (see withIncludes below): «Con todo», or «Quitar algo», which shows a checkbox per included item to leave out. The order email says
 // «con todo» or «sin guacamole, sin sour cream». Leaving something out does not change the price.
+// `build` = a dish the customer assembles (owner, 2026-12-17: the baked potato): { toppings: [{ es, en }], extraTopping, extraProtein }. Each cart
+// line gets a checkbox per topping (any number, once each, all in the price), an «Extra» box for every topping chosen (+extraTopping each) and
+// a «Proteína extra» box (+extraProtein). Amounts are in dollars BEFORE IVU and shown exactly as written (no +% / .99 rule); TFC.addons (site.js)
+// adds them to the line and forms.js writes the choices into the order text.
 // Listed under Desayuno and Postres. It is one shared object, so a price or «Disponible» change in the sheet applies to both.
 const TFC_FRUTAS = { id: 'de-frutas', name: 'Ensalada de frutas', price: 7, orderable: true };
 
@@ -232,9 +236,9 @@ window.TFC_MENU = [
         ],
       },
       {
-        // «Nachos y papa asada» since 2026-12-07 (it was «Nachos, papas y burger» while the Mex Burger was switched off: the title promised
+        // «Nachos y papas asadas» (since 2026-12-07 «…y papa asada»; it was «Nachos, papas y burger» while the Mex Burger was switched off: the title promised
         // a burger nobody could order). The Mex Burger has its own section right below, for the same reason as Burritos / Quesadillas.
-        title: { es: 'Nachos y papa asada', en: 'Nachos & baked potato' },
+        title: { es: 'Nachos y papas asadas', en: 'Nachos & baked potatoes' },
         items: [
           // Owner, 2026-11-24: «All proteins are available. Includes Melted Cheese, Pico de Gallo, Guacamole, Sour Cream» → Carne, Pollo and
           // Carnitas (owner's pick; the old «Cerdo» choice is gone, Carnitas is the pork). Owner, 2026-11-30: lower prices, $10.99 (base 10;
@@ -252,20 +256,33 @@ window.TFC_MENU = [
           // Owner, 2026-11-30: Carnitas (not Cerdo), same price as the old Cerdo (base 10). The sheet's «lp-potato / Cerdo» row still
           // applies to Carnitas (prices.js OPT_ALIAS), so its «No» keeps the potato hidden; renaming that Opción to «Carnitas» is optional.
           // Owner, 2026-12-07: «I'm starting tomorrow with the Mexican baked potato» → «Papa asada mexicana» (was «Loaded Potato», hidden),
-          // $10.99 with ANY protein (base 10; Carne was 11), drink included, and it comes with the same as the nachos. It stays priced per
-          // protein on purpose: the «Precios» tab has one row per protein (lp-potato / Carne, Cerdo = Carnitas, Pollo), so their «No» keep
-          // it hidden until the owner starts, and a protein that runs out can be switched off alone. The home ad and the «Nuevo» tag:
-          // config.newDish.
-          withIncludes({ id: 'lp-potato', name: 'Papa asada mexicana', orderable: true,
-            desc: { es: 'Papa asada con la proteína que quieras: carne o pollo. Incluye queso derretido, pico de gallo, guacamole, sour cream y bebida a tu elección.',
-              en: 'Baked potato with the protein you want: beef or chicken. Includes melted cheese, pico de gallo, guacamole, sour cream and a drink of your choice.' },
+          // $10.99 with ANY protein (base 10; Carne was 11), drink included. It stays priced per protein on purpose: the «Precios» tab has
+          // one row per protein (lp-potato / Carne, Cerdo = Carnitas, Pollo), so their «No» keep it hidden until the owner starts, and a
+          // protein that runs out can be switched off alone. The home ad and the «Nuevo» tag: config.newDish.
+          // Owner, 2026-12-17: «change from Papa Asadas Mexicanas to just Papas Asadas. The customer can choose what toppings they want»:
+          // one protein + ANY of the nine toppings (once each, all in the price) → `build` (forms.js draws a checkbox per topping, an
+          // «Extra» box per chosen topping at `extraTopping` and a «Proteína extra» box at `extraProtein`; TFC.addons adds them to the line;
+          // both amounts are before IVU and shown exactly as written). No «Con todo / Quitar algo» any more: the customer ticks what they want.
+          { id: 'lp-potato', name: 'Papas asadas', orderable: true,
+            desc: { es: 'Papa asada con la proteína que quieras (carne o pollo) y los toppings que tú escojas: queso derretido, mantequilla, pico de gallo, bacon, sour cream, queso fresco, guacamole, pepperoni o vegetales. Extra de lo que sea, $1.50 cada uno; proteína extra, $3.00. Incluye bebida a tu elección.',
+              en: 'Baked potato with the protein you want (beef or chicken) and the toppings you choose: melted cheese, butter, pico de gallo, bacon, sour cream, fresh cheese, guacamole, pepperoni or veggies. Extra of anything is $1.50 each; extra protein $3.00. Includes a drink of your choice.' },
             options: [{ key: 'proteina', label: { es: 'Proteína', en: 'Protein' }, choices: ['Carne', 'Pollo'] }, bebidaIncluida()],
-            priceBy: 'proteina', prices: { 'Carne': 10, 'Pollo': 10 } }, [
-            { es: 'Queso derretido', en: 'Melted cheese' },
-            { es: 'Pico de gallo', en: 'Pico de gallo' },
-            { es: 'Guacamole', en: 'Guacamole' },
-            { es: 'Sour cream', en: 'Sour cream' },
-          ]),
+            priceBy: 'proteina', prices: { 'Carne': 10, 'Pollo': 10 },
+            build: {
+              toppings: [
+                { es: 'Queso derretido', en: 'Melted cheese' },
+                { es: 'Mantequilla', en: 'Butter' },
+                { es: 'Pico de gallo', en: 'Pico de gallo' },
+                { es: 'Bacon', en: 'Bacon' },
+                { es: 'Sour cream', en: 'Sour cream' },
+                { es: 'Queso fresco', en: 'Fresh cheese' },
+                { es: 'Guacamole', en: 'Guacamole' },
+                { es: 'Pepperoni', en: 'Pepperoni' },
+                { es: 'Vegetales', en: 'Veggies' },
+              ],
+              extraTopping: 1.5,   // each extra portion of a topping already chosen
+              extraProtein: 3,     // a second portion of the protein
+            } },
         ],
       },
       {

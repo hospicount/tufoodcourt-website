@@ -47,6 +47,17 @@
     } else r = it.price == null ? null : adjust(it.price, it);
     return r != null && iso && TFC.promoApplies(it, iso) ? TFC.promoPrice(r) : r;
   };
+  // What a customer's extras add to ONE unit of a dish with `build` (menu.js; the baked potato): `extraTopping` for every topping in
+  // `line.xt` (a second portion) and `extraProtein` when `line.xp`. Exact amounts (before IVU), 0 for any other dish. Only toppings the
+  // customer also chose count (forms.js keeps xt inside tops, this guards the price anyway).
+  TFC.addons = (it, line) => {
+    const b = it && it.build;
+    if (!b || !line) return 0;
+    const chosen = new Set(Array.isArray(line.tops) ? line.tops : []);
+    const names = new Set(b.toppings.map((x) => x.es));
+    const extras = new Set((Array.isArray(line.xt) ? line.xt : []).filter((n) => chosen.has(n) && names.has(n)));
+    return Math.round(((b.extraTopping || 0) * extras.size + (line.xp ? (b.extraProtein || 0) : 0)) * 100) / 100;
+  };
 
   // ---------- weekly promotion (config.weeklyPromo) ----------
   const isoDow = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || '')); return m ? new Date(+m[1], +m[2] - 1, +m[3], 12).getDay() : -1; };
@@ -154,7 +165,7 @@
   const priced = (it) => Object.entries(it.prices || {}).filter(([, v]) => v != null);
   // When the price option has no select (`hidden: true`, e.g. the plate while the Combo is off) the label is just the amount.
   const named = (it) => !(it.options || []).some((o) => o.key === it.priceBy && o.hidden);
-  // Every option of a dish priced by option costs the same (nachos, papa asada mexicana: one price with any protein) → one amount.
+  // Every option of a dish priced by option costs the same (nachos, papas asadas: one price with any protein) → one amount.
   // (Not when some option has no price, «precio en mostrador»: then each option keeps its own label.)
   const flat = (it) => { const p = priced(it); return p.length > 1 && p.length === Object.keys(it.prices || {}).length && p.every(([, v]) => v === p[0][1]); };
   TFC.priceLabel = (it) => {
@@ -676,7 +687,7 @@
     return true;
   }
 
-  // ---------- home ad for a new dish (config.newDish: «Papa asada mexicana», 2026-12-08) ----------
+  // ---------- home ad for a new dish (config.newDish: «Papas asadas», started 2026-12-08 as «Papa asada mexicana») ----------
   // The dish while it can be ordered (menu.js + the «Precios» tab), or null.
   function newDishItem() {
     const n = C.newDish;

@@ -16,7 +16,7 @@ const TFC_FRUTAS = { id: 'de-frutas', name: 'Ensalada de frutas', price: 7, orde
 // Drinks (owner list, 2026-11-11). They are sold in the «Bebidas» station AND are the choices of the «Bebida» select of the
 // criollo plate (`choicesFrom: 'bebidas'`): prices.js rebuilds that select from the drinks still available, so «Disponible = No»
 // on a drink's row of the «Precios» tab removes it from both places.
-// Prices (owner, 2026-11-11): every drink $1.50 except the water, $1.00. `exact: true` = the price is shown as typed, WITHOUT the
+// Prices (owner, 2026-11-11): every drink $1.50 except the water, $0.93 since 2026-12-17 ($1.00 with the 7% IVU). `exact: true` = the price is shown as typed, WITHOUT the
 // +3.8% / round-up-to-.99 rule (site.js adjust()), because that rule would turn $1.50 into $1.99. In the «Precios» tab the
 // «Precio base» of a drink is therefore its final price. The water has its own new id (not the old `bb-agua`) on purpose: the sheet
 // still has an old `bb-agua` row set to 0 (= counter price) that would otherwise override this price.
@@ -28,7 +28,7 @@ const TFC_BEBIDAS = [
   { id: 'bb-coco-rico', name: 'Coco Rico', price: 1.5 },
   // Out of stock (owner, 2026-12-17: «Cola Champagne we're out of it»). To bring it back: uncomment the line and bump the ?v.
   // { id: 'bb-kola', name: 'Kola Champagne', price: 1.5 },
-  { id: 'bb-agua-botella', name: 'Agua', price: 1 },
+  { id: 'bb-agua-botella', name: 'Agua', price: 0.93 },  // owner, 2026-12-17: $1.00 after the 7% IVU
   { id: 'bb-malta-india', name: 'Malta India', price: 1.5 },    // owner, 2026-12-17: «I'm bringing Malta India and also Malta India Light»
   { id: 'bb-malta', name: 'Malta India Light', price: 1.5 },
   { id: 'bb-welchs-fresa-kiwi', name: "Welch's Strawberry Kiwi", price: 1.5 },

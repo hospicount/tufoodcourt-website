@@ -42,13 +42,16 @@ window.TFC_CONFIG = {
   // or 'soon' = shown as «próximamente» / "coming soon" (not orderable, like a closed day). To open Saturdays later,
   // replace 'soon' with e.g. ['08:00', '13:00'] — the footer, the order windows and the last call follow by themselves
   // (also update the OpeningHoursSpecification JSON-LD at the top of index.html, which search engines read).
+  // Mon–Fri open at 5:45 AM from Fri 2026-12-18 (owner, 2026-12-17: «I need the Breakfast menu running from 5:45am»; it was 6:00 AM). There is no date gate: the site switches when this is published.
+  // Also hand-typed (not derived from `schedule`): the JSON-LD in index.html, hero.lead (index.html + i18n.js), the Desayuno tagline in menu.js and the README.
+  // An opening that is off the slot clock (half hours) gets one short first order window (5:45 – 6:00 AM); the rest and the 3:00 PM last call do not move.
   schedule: {
     0: null,
-    1: ['06:00', '15:00'],
-    2: ['06:00', '15:00'],
-    3: ['06:00', '15:00'],
-    4: ['06:00', '15:00'],
-    5: ['06:00', '15:00'],
+    1: ['05:45', '15:00'],
+    2: ['05:45', '15:00'],
+    3: ['05:45', '15:00'],
+    4: ['05:45', '15:00'],
+    5: ['05:45', '15:00'],
     6: 'soon',
   },
   // Whole days closed on top of the weekly schedule (holidays). Key = 'YYYY-MM-DD' (Puerto Rico date); value = the reason shown to
@@ -78,7 +81,7 @@ window.TFC_CONFIG = {
 
   // Delivery (Metro Medical Center employees only) and pickup orders
   lastCallMinutesBeforeClose: 0,  // the order form's last time window ends at closing: 2:30 – 3:00 PM Mon–Fri (owner, 2026-12-03: «last call at 3pm»)
-  slotMinutes: 30,                // length of each time window offered
+  slotMinutes: 30,                // length of each time window offered (windows sit on the clock; an opening off it, 5:45, gets a short first one)
   orderLeadMinutes: 30,           // today's windows ending sooner than this are greyed out (no «Lo antes posible», owner 2026-12-03)…
   lastWindowUntilClose: true,     // …except the day's last window, which can be chosen until it ends: same-day orders until 3:00 PM
                                   // (owner, 2026-12-03). The site's «Pedidos para el mismo día … hasta las 3:00 PM» follows (TFC.time.sameDayUntil)

@@ -56,7 +56,7 @@ window.TFC_MENU = [
   {
     id: 'desayuno',
     station: { es: 'Desayuno', en: 'Breakfast' },
-    tagline: { es: 'Desde las 6:00 AM, de lunes a viernes', en: 'From 6:00 AM, Monday to Friday' },
+    tagline: { es: 'Desde las 5:45 AM, de lunes a viernes', en: 'From 5:45 AM, Monday to Friday' },
     color: 'amber',
     sections: [
       {

@@ -53,7 +53,7 @@ window.TFC_EN = {
   // home
   'hero.title': 'Criollo, pizza & tacos',
   'hero.sub': 'at Metro Medical Center',
-  'hero.lead': 'Tu Food Court is the new dining hall in the Metro Medical Center food court in Bayamón: breakfast from 6:00 AM, Puerto Rican lunch made fresh every day, 10" and 16" pizzas and a Mexican station with tacos and nachos.',
+  'hero.lead': 'Tu Food Court is the new dining hall in the Metro Medical Center food court in Bayamón: breakfast from 5:45 AM, Puerto Rican lunch made fresh every day, 10" and 16" pizzas and a Mexican station with tacos and nachos.',
   'hero.cta1': 'See the menu',
   'hero.cta2': 'Order delivery or pickup',
   'hero.cta3': 'Catering on your budget',

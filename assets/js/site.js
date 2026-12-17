@@ -316,10 +316,23 @@
     return a.slice(-2) === b.slice(-2) ? `${a.slice(0, -3)} – ${b}` : `${a} – ${b}`;
   }
   const dayHours = (dow) => { const h = C.schedule[dow]; return Array.isArray(h) ? [toMin(h[0]), toMin(h[1])] : null; }; // null for a closed or «soon» day
+  // The order windows of a day with hours `h` ([open, close] in minutes) → [{ s, e }] (start, end). They are slotMinutes long and sit on the
+  // clock (…, 6:00 – 6:30, 6:30 – 7:00, …), the last one ending lastCallMinutesBeforeClose before closing. An opening time that is off that
+  // clock gets one short first window up to the next slot boundary (with 30-minute slots: the next half hour): opening at 5:45 AM (owner, 2026-12-17) → «5:45 – 6:00 AM» first, so every
+  // other window and the 3:00 PM last call stay as they were. A short window at the end is not offered (as before).
+  function windows(h) {
+    const last = h[1] - C.lastCallMinutesBeforeClose, out = [];
+    for (let s = h[0]; s < last;) {
+      const e = Math.min(last, (Math.floor(s / C.slotMinutes) + 1) * C.slotMinutes);
+      if (e - s === C.slotMinutes || (s === h[0] && e < last)) out.push({ s, e });
+      s = e;
+    }
+    return out;
+  }
   // The minute same-day orders stop on a day with hours `h` ([open, close] in minutes): the order form's last time window ends
   // lastCallMinutesBeforeClose before closing; a window needs orderLeadMinutes of notice, except that last one when
-  // config.lastWindowUntilClose (orderable until it ends). With 6:00 AM – 3:00 PM: 3:00 PM (owner, 2026-12-03). Same rule as forms.js.
-  const sameDayUntil = (h) => h[0] + Math.floor((h[1] - C.lastCallMinutesBeforeClose - h[0]) / C.slotMinutes) * C.slotMinutes - (C.lastWindowUntilClose ? 0 : C.orderLeadMinutes);
+  // config.lastWindowUntilClose (orderable until it ends). With 5:45 AM – 3:00 PM: 3:00 PM (last call: owner, 2026-12-03). Same rule as forms.js.
+  const sameDayUntil = (h) => { const w = windows(h); return (w.length ? w[w.length - 1].e : h[0]) - (C.lastWindowUntilClose ? 0 : C.orderLeadMinutes); };
   const dayState = (dow) => (Array.isArray(C.schedule[dow]) ? 'open' : C.schedule[dow] === 'soon' ? 'soon' : 'closed');
   // config.closedDates (holidays): { label } when `iso` (YYYY-MM-DD) is a closed date, else null. label = the reason in the current language ('' = none).
   const closedDate = (iso) => {
@@ -347,7 +360,7 @@
     }
     return out.length ? `${lang === 'en' ? 'Closed' : 'Cerrado'}: ${out.join(' · ')}` : '';
   }
-  // Consecutive days with identical hours are grouped: "Lunes a viernes · 6:00 AM – 3:00 PM".
+  // Consecutive days with identical hours are grouped: "Lunes a viernes · 5:45 AM – 3:00 PM".
   function dayGroups() {
     const groups = [];
     [1, 2, 3, 4, 5, 6, 0].forEach((d) => {
@@ -387,7 +400,7 @@
     const open = toMin(h.from), close = toMin(h.until);
     return { open, close, label: TFC.pick(h.label) || id, text: fmtRange(open, close) };
   }
-  TFC.time = { toMin, fmt12, fmtRange, dayHours, dayState, closedDate, closuresText, dayName: (d) => DAY_NAMES[lang][d], hoursLines, lastCallText, stationHours, sameDayUntil };
+  TFC.time = { toMin, fmt12, fmtRange, dayHours, windows, dayState, closedDate, closuresText, dayName: (d) => DAY_NAMES[lang][d], hoursLines, lastCallText, stationHours, sameDayUntil };
 
   // ---------- config bindings ----------
   function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }

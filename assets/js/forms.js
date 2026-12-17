@@ -667,9 +667,9 @@
     const cart = []; // {uid, id, name, qty, opts:{key:value}, note}
     // The order just sent (until a new one starts) and whether the form is in «añadir a ese pedido» mode. `tried`/`tryKey` remember
     // the last addition attempt so a DIFFERENT addition after a failed (maybe delivered) one never reuses its -A<n> number.
-    // `start` = the sent order's time window (minutes) so an addition can be checked against config.stationHours.
+    // `start`/`end` = the sent order's time window (minutes) so an addition can be checked against config.stationHours.
     // (No «Lo antes posible» any more, owner 2026-12-03: every order has a time window.)
-    const sent = { ref: '', f: null, adds: 0, tried: false, tryKey: '', start: null };
+    const sent = { ref: '', f: null, adds: 0, tried: false, tryKey: '', start: null, end: null };
     let adding = false;
     let resent = '';       // the same order again after a send that never reached the confirmation: it keeps that send's Referencia (see lastOrder)
     let againOk = '';      // the order (its hash) the customer chose to send again as a separate order after the «ya está confirmado» notice
@@ -1161,10 +1161,10 @@
       lim.Who = lim.who.charAt(0).toUpperCase() + lim.who.slice(1);
       return lim;
     }
-    // A window starting at `t` (minutes) outside the limit.
-    const outOf = (lim, t) => t < lim.open || t + C.slotMinutes > lim.last;
+    // A window from `s` to `e` (minutes) outside the limit.
+    const outOf = (lim, s, e) => s < lim.open || e > lim.last;
     // An addition keeps the time of the order it adds to: a pizza can't join an order for 8:00 AM.
-    const addonOut = (lim) => !!(lim && sent.f && sent.start != null && outOf(lim, sent.start));
+    const addonOut = (lim) => !!(lim && sent.f && sent.start != null && outOf(lim, sent.start, sent.end));
     // Re-draw the time windows after the cart changed and rebuild the cart's station-hours notice.
     function syncLimit() {
       limitNotice = ''; limitNoticeText = '';
@@ -1195,16 +1195,14 @@
       const off = T.closedDate ? T.closedDate(iso) : null; // a holiday (config.closedDates)
       if (off) return { closed: true, holiday: off, soon: false, slots: [], open: 0, storeOpen: 0, lim: null };
       const today = iso === todayISO(0);
-      const last = h[1] - C.lastCallMinutesBeforeClose;
       const lim = cartLimit();
-      const starts = [];
-      for (let t = h[0]; t + C.slotMinutes <= last; t += C.slotMinutes) starts.push(t);
-      const final = starts[starts.length - 1];
+      const wins = T.windows(h); // 30-minute windows on the clock; an opening at 5:45 AM adds a short «5:45 – 6:00 AM» first
+      const final = wins.length ? wins[wins.length - 1].s : null;
       // A window needs orderLeadMinutes of notice, except the day's last one with config.lastWindowUntilClose (orderable until it
       // ends: last call 3:00 PM). TFC.time.sameDayUntil says the same in the «Pedidos para el mismo día» line.
-      const slots = starts.map((t) => {
-        const lead = C.lastWindowUntilClose && t === final ? 0 : C.orderLeadMinutes;
-        return { t, label: T.fmtRange(t, t + C.slotMinutes), past: today && t + C.slotMinutes <= nowMin() + lead, out: !!lim && outOf(lim, t) };
+      const slots = wins.map(({ s, e }) => {
+        const lead = C.lastWindowUntilClose && s === final ? 0 : C.orderLeadMinutes;
+        return { t: s, e, label: T.fmtRange(s, e), past: today && e <= nowMin() + lead, out: !!lim && outOf(lim, s, e) };
       });
       return {
         closed: false, slots, lim,
@@ -1524,12 +1522,12 @@
         const summaryHtml = `${adding ? `<p><strong>${L('Adición al pedido', 'Addition to order')}:</strong> ${esc(sent.ref)}</p>` : ''}<ul>${cart.map((l) => { const p = linePrice(l); return `<li>${esc(l.qty)} × ${esc(tr(l.name))}${optsText(l, false) ? ` (${esc(optsText(l, false))})` : ''}${p == null ? '' : ` — ${TFC.money(p)}`}${esc(promoNote(l, false))}${l.note ? ` · ${esc(l.note)}` : ''}</li>`; }).join('')}</ul>
           <p><strong>${adding ? L('Subtotal de esta adición', 'Subtotal of this addition') : 'Subtotal'}:</strong> ${esc(L(subtotalEs, subtotalEn))}</p>
           <p><strong>${pickup ? L('Recoger en', 'Pick up at') : L('Entrega', 'Deliver to')}:</strong> ${esc(pickup ? pickupPlace : f.entrega)} · ${esc(fmtDate(f.fecha))} · ${esc(tr(f.ventana))}</p>`;
-        // The window's start (minutes), so a later addition can respect config.stationHours.
+        // The window's start and end (minutes), so a later addition can respect config.stationHours.
         const slot = adding ? null : availability(f.fecha).slots.find((x) => x.label === f.ventana);
-        const start = slot ? slot.t : null;
+        const start = slot ? slot.t : null, end = slot ? slot.e : null;
         const sig = adding ? '' : orderSig();
         if (sig) keepLast({ sig, ref, t: Date.now(), done: false });
-        return { payload, summaryHtml, plain: plainText(payload), f, addon: adding, start, sig };
+        return { payload, summaryHtml, plain: plainText(payload), f, addon: adding, start, end, sig };
       },
       // FormSubmit took it (or may well have): only now does this phone remember the order as done (see lastOrder).
       delivered(built) {
@@ -1538,7 +1536,7 @@
       after(built) {
         if (built.addon) { sent.adds += 1; sent.tried = false; } // «-A1», «-A2»… for several additions to the same order
         else {
-          sent.ref = built.payload.Referencia; sent.f = built.f; sent.adds = 0; sent.tried = false; sent.start = built.start;
+          sent.ref = built.payload.Referencia; sent.f = built.f; sent.adds = 0; sent.tried = false; sent.start = built.start; sent.end = built.end;
         }
         endAddon();
         toast.hidden = true; clearTimeout(toastTimer); // the «Elegir opciones» toast must not stay over the confirmation

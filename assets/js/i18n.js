@@ -95,7 +95,7 @@ window.TFC_EN = {
   'st.pizzaSlice': 'Also by the slice',
   'st.pizzaSlicePickup': '(pickup only)',
   'st.mexTitle': 'Mexican',
-  'st.mex': 'Tacos (3 per order, with nachos and a drink), burritos and quesadillas (with a drink), beef, chicken or carnitas nachos, and Cielito Lindo with chips.',
+  'st.mex': 'Tacos (3 per order, with nachos and a drink), burritos and quesadillas (with a drink), beef or chicken nachos, and Cielito Lindo with chips.',
   'st.see': 'See menu →',
   'soon': 'Coming soon',
   'menu.eyebrow': 'Our menu',

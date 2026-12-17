@@ -250,3 +250,11 @@ Los precios del menú y de los pedidos se controlan desde la pestaña **«Precio
 - **Comprobar la conexión** (incógnito): `https://docs.google.com/spreadsheets/d/<ID>/gviz/tq?tqx=out:csv&headers=1&sheet=Precios` debe bajar un CSV cuya primera línea empieza por `Código`. Si baja la pestaña «Menú» (empieza por `Día`), la pestaña «Precios» no existe con ese nombre.
 - Vista previa sin hoja, en la consola: `TFC.prices.applyCSV('Código,Opción,Precio base,Disponible\npz-queso,10",11,\nsd-yuca,,,No')`.
 - Privacidad: misma hoja, mismas reglas que arriba (todo el archivo es público; solo menú y precios de venta; nunca costos ni suplidores).
+
+## Carnitas agotadas (desde el 2026-12-17)
+
+Dueño, 2026-12-17: «Carnita is not available for now». Carnitas no se ofrece en tacos, burrito, quesadilla, nachos ni papa asada mexicana. Se quitó en
+el código porque la pestaña «Precios» solo puede apagar una proteína en los platos con precio por proteína (nachos y papa), no en tacos, burrito ni
+quesadilla. Las filas «Cerdo» de nachos y papa quedan como están: mientras tanto el sitio las ignora. **Para devolverlas:** revertir el commit que
+añadió esta sección (opciones, precios de nachos y papa, descripciones, `st.mex` ES/EN y la lista del anuncio de la papa) y subir el `?v=`. En Clover,
+poner «In stock» en la opción Carnitas / Carnita de tres grupos: «Proteína - Mexicano», «Tacos - Proteina y salsa» y «Opción - Nachos».

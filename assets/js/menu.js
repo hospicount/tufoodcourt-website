@@ -173,6 +173,8 @@ window.TFC_MENU = [
     ],
   },
   {
+    // Owner, 2026-12-17: «Carnita is not available for now». Carnitas is out of every choice, price and description below (and out of
+    // st.mex in index.html / i18n.js and the static list of the home ad). How to bring it back: README, «Carnitas agotadas».
     id: 'mexicano',
     station: { es: 'Mexicano', en: 'Mexican' },
     tagline: { es: 'Tacos, burritos, quesadillas, nachos y más; el resto de la carta, muy pronto', en: 'Tacos, burritos, quesadillas, nachos and more; the rest of the menu, coming soon' },
@@ -185,11 +187,11 @@ window.TFC_MENU = [
           // and pico de gallo». The price is the «Precios» row (tc-tacos). Owner, 2026-11-30: Carnitas replaces Cerdo, and the order
           // of 3 is $10.99 (base 10; the $8.99 price is gone).
           withIncludes({ id: 'tc-tacos', name: 'Tacos',
-            desc: { es: '3 tacos por orden (carne, carnitas o pollo; salsa roja o verde). Incluye nachos con queso derretido, guacamole, sour cream, pico de gallo y bebida a tu elección.',
-              en: '3 tacos per order (beef, carnitas or chicken; red or green salsa). Includes nachos with melted cheese, guacamole, sour cream, pico de gallo and a drink of your choice.' },
+            desc: { es: '3 tacos por orden (carne o pollo; salsa roja o verde). Incluye nachos con queso derretido, guacamole, sour cream, pico de gallo y bebida a tu elección.',
+              en: '3 tacos per order (beef or chicken; red or green salsa). Includes nachos with melted cheese, guacamole, sour cream, pico de gallo and a drink of your choice.' },
             price: 10, orderable: true,
             options: [
-              { key: 'proteina', label: { es: 'Proteína', en: 'Protein' }, choices: ['Carne', 'Carnitas', 'Pollo'] },
+              { key: 'proteina', label: { es: 'Proteína', en: 'Protein' }, choices: ['Carne', 'Pollo'] },
               { key: 'salsa', label: { es: 'Salsa', en: 'Salsa' }, choices: ['Roja', 'Verde'] },
               bebidaIncluida(),
             ] }, [
@@ -207,10 +209,10 @@ window.TFC_MENU = [
           // owner, 2026-11-30), and it comes with a drink (owner's answer the same day: «Includes a drink»). Its whole-item row in the
           // «Precios» tab (bu-burrito) is the switch: «Si» shows it, «No» hides it. One price for any protein, so no row per protein.
           { id: 'bu-burrito', name: 'Burrito',
-            desc: { es: 'Burrito con la proteína que quieras: carne, carnitas o pollo. Incluye bebida a tu elección.',
-              en: 'Burrito with the protein you want: beef, carnitas or chicken. Includes a drink of your choice.' },
+            desc: { es: 'Burrito con la proteína que quieras: carne o pollo. Incluye bebida a tu elección.',
+              en: 'Burrito with the protein you want: beef or chicken. Includes a drink of your choice.' },
             price: 12, orderable: true,
-            options: [{ key: 'proteina', label: { es: 'Proteína', en: 'Protein' }, choices: ['Carne', 'Carnitas', 'Pollo'] }, bebidaIncluida()] },
+            options: [{ key: 'proteina', label: { es: 'Proteína', en: 'Protein' }, choices: ['Carne', 'Pollo'] }, bebidaIncluida()] },
         ],
       },
       {
@@ -221,10 +223,10 @@ window.TFC_MENU = [
         title: { es: 'Quesadillas', en: 'Quesadillas' },
         items: [
           { id: 'qs-quesadilla', name: 'Quesadilla',
-            desc: { es: 'Quesadilla con la proteína que quieras: carne, carnitas o pollo. Incluye bebida a tu elección.',
-              en: 'Quesadilla with the protein you want: beef, carnitas or chicken. Includes a drink of your choice.' },
+            desc: { es: 'Quesadilla con la proteína que quieras: carne o pollo. Incluye bebida a tu elección.',
+              en: 'Quesadilla with the protein you want: beef or chicken. Includes a drink of your choice.' },
             price: 12, orderable: true,
-            options: [{ key: 'proteina', label: { es: 'Proteína', en: 'Protein' }, choices: ['Carne', 'Carnitas', 'Pollo'] }, bebidaIncluida()] },
+            options: [{ key: 'proteina', label: { es: 'Proteína', en: 'Protein' }, choices: ['Carne', 'Pollo'] }, bebidaIncluida()] },
         ],
       },
       {
@@ -238,8 +240,8 @@ window.TFC_MENU = [
           // 'estilo' so carts saved before keep their choice.
           withIncludes({ id: 'na-nachos', name: 'Nachos', orderable: true,
             desc: { es: 'Incluye queso derretido, pico de gallo, guacamole y sour cream.', en: 'Includes melted cheese, pico de gallo, guacamole and sour cream.' },
-            options: [{ key: 'estilo', label: { es: 'Proteína', en: 'Protein' }, choices: ['Regular', 'Carne', 'Pollo', 'Carnitas'] }],
-            priceBy: 'estilo', prices: { 'Regular': 8, 'Carne': 10, 'Pollo': 10, 'Carnitas': 10 } }, [
+            options: [{ key: 'estilo', label: { es: 'Proteína', en: 'Protein' }, choices: ['Regular', 'Carne', 'Pollo'] }],
+            priceBy: 'estilo', prices: { 'Regular': 8, 'Carne': 10, 'Pollo': 10 } }, [
             { es: 'Queso derretido', en: 'Melted cheese' },
             { es: 'Pico de gallo', en: 'Pico de gallo' },
             { es: 'Guacamole', en: 'Guacamole' },
@@ -253,10 +255,10 @@ window.TFC_MENU = [
           // it hidden until the owner starts, and a protein that runs out can be switched off alone. The home ad and the «Nuevo» tag:
           // config.newDish.
           withIncludes({ id: 'lp-potato', name: 'Papa asada mexicana', orderable: true,
-            desc: { es: 'Papa asada con la proteína que quieras: carne, carnitas o pollo. Incluye queso derretido, pico de gallo, guacamole, sour cream y bebida a tu elección.',
-              en: 'Baked potato with the protein you want: beef, carnitas or chicken. Includes melted cheese, pico de gallo, guacamole, sour cream and a drink of your choice.' },
-            options: [{ key: 'proteina', label: { es: 'Proteína', en: 'Protein' }, choices: ['Carne', 'Carnitas', 'Pollo'] }, bebidaIncluida()],
-            priceBy: 'proteina', prices: { 'Carne': 10, 'Carnitas': 10, 'Pollo': 10 } }, [
+            desc: { es: 'Papa asada con la proteína que quieras: carne o pollo. Incluye queso derretido, pico de gallo, guacamole, sour cream y bebida a tu elección.',
+              en: 'Baked potato with the protein you want: beef or chicken. Includes melted cheese, pico de gallo, guacamole, sour cream and a drink of your choice.' },
+            options: [{ key: 'proteina', label: { es: 'Proteína', en: 'Protein' }, choices: ['Carne', 'Pollo'] }, bebidaIncluida()],
+            priceBy: 'proteina', prices: { 'Carne': 10, 'Pollo': 10 } }, [
             { es: 'Queso derretido', en: 'Melted cheese' },
             { es: 'Pico de gallo', en: 'Pico de gallo' },
             { es: 'Guacamole', en: 'Guacamole' },

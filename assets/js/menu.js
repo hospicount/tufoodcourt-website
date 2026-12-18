@@ -6,7 +6,7 @@
 // when it is also the `priceBy` option the price shows without the option name (the criollo plate while the Combo is off).
 // `orderable` items appear in the delivery/pickup picker. `options` render as required selects on each cart line.
 // An option with `when: { key, is }` only shows (and is only required) while the option `key` of the same line is `is`; otherwise it is
-// left blank and out of the order texts (the drink that comes with the 10" pizza).
+// left blank and out of the order texts (the two halves of «Mitad y mitad» on the pizza-size dishes).
 // `includes` = what comes with a dish, as { es, en } names (owner, 2026-11-24): the dish gets a required «Preparación» select
 // (see withIncludes below): «Con todo», or «Quitar algo», which shows a checkbox per included item to leave out. The order email says
 // «con todo» or «sin guacamole, sin sour cream». Leaving something out does not change the price.
@@ -43,9 +43,9 @@ const TFC_BEBIDAS = [
   { id: 'bb-welchs-cranberry', name: "Welch's Cranberry", price: 1.5 },   // owner, 2026-12-18: the «Welch's Uva» in Clover «is actually Cranberry»; add it here too
 ].map((b) => ({ ...b, exact: true, orderable: true }));
 
-// The drink that comes with a dish (owner, 2026-11-24: the criollo plate, the 10" pizza and the tacos «include a drink of preference»).
+// The drink that comes with a dish (owner, 2026-11-24: the criollo plate, the 10" pizza dish and the tacos «include a drink of preference»).
 // A required select with the names of the drinks still available (`choicesFrom: 'bebidas'`, rebuilt by prices.js from the «Precios» tab).
-// No «Sin bebida» choice (owner, 2026-11-24: the drink is always chosen). `when` = only for some choices of another option (the 10" pizza).
+// No «Sin bebida» choice (owner, 2026-11-24: the drink is always chosen). `when` = only for some choices of another option (no dish uses it now: the 10" pizza dish always has the drink).
 const bebidaIncluida = (when) => ({ key: 'bebida', label: { es: 'Bebida', en: 'Drink' }, choices: TFC_BEBIDAS.map((b) => b.name), choicesFrom: 'bebidas', ...(when ? { when } : {}) });
 
 // «Con todo» / «Quitar algo» (owner, 2026-11-24: «customers get to select if they want with everything or if they want without
@@ -54,6 +54,50 @@ const bebidaIncluida = (when) => ({ key: 'bebida', label: { es: 'Bebida', en: 'D
 // Keep the choices in this order; the English display names are in i18n.js (TFC_EN_VALUES).
 function withIncludes(item, includes) {
   return { ...item, includes, options: [...(item.options || []), { key: 'prep', label: { es: 'Preparación', en: 'Preparation' }, choices: ['Con todo', 'Quitar algo'], sin: true }] };
+}
+
+// «Mitad y mitad» (owner, 2026-12-18): the choice of the «Sabor» select that opens two more selects (first and second half).
+const TFC_HALF = 'Mitad y mitad';
+
+// The five pizzas: the PRICE LIST (home menu, Instagram card, the «Precios» rows pz-queso … pz-meat) and the source of the flavors and prices of
+// the two dishes that are ORDERED, «Pizza personal 10"» and «Pizza grande 16"» (below). Base prices, before IVU.
+const TFC_PIZZAS = [
+  { id: 'pz-queso', name: 'Queso', desc: { es: 'La clásica de mozzarella', en: 'The mozzarella classic' }, prices: { '10"': 9, '16"': 18 } },
+  { id: 'pz-pepperoni', name: 'Pepperoni', prices: { '10"': 10, '16"': 20 } },
+  { id: 'pz-veggies', name: 'Veggies', desc: { es: 'Vegetales rostizados', en: 'Roasted vegetables' }, prices: { '10"': 12, '16"': 24 } },
+  { id: 'pz-carbonara', name: 'Carbonara', desc: { es: 'Bacon y cebolla, salsa blanca', en: 'Bacon and onion, white sauce' }, prices: { '10"': 12, '16"': 24 } },
+  { id: 'pz-meat', name: 'Meat Lover', prices: { '10"': 13, '16"': 26 } }, // owner, 2026-11-30: lower prices (was 14 / 28) → $13.99 / $26.99
+];
+// One orderable dish per size (owner, 2026-12-18: «separate the 10-inch from the 16-inch»): the customer picks the pizza, then the flavor (or
+// «Mitad y mitad» → two flavors). It has no prices of its own: `flavorsFrom` makes prices.js (syncFlavors) copy the flavors and the prices at
+// `size` from the five pizzas above after every sheet read, so a «No» on pz-veggies / 16" takes Veggies off the 16" dish only. The values below
+// are what shows when the «Precios» tab cannot be read. `half`: with that choice the price is the PRICIER of the two flavors (TFC.price in
+// site.js). The choice is ON from the start (the counter already sells it, owner 2026-12-18); the owner turns it off for a size with a «Precios»
+// row Código pz-10 / pz-16, Opción «Mitad y mitad», Disponible «No» (prices.js sets `halfOff`); it also goes away when fewer than two flavors are left.
+// `hideOnMenu`: not listed in the home menu (the five pizzas are). Only the 10" comes with a drink.
+function pizzaBySize(id, size, name, drink) {
+  const flavors = TFC_PIZZAS.map((p) => p.name);
+  return {
+    id, name, orderable: true, hideOnMenu: true,
+    // Names «mitad y mitad» only while the choice is offered.
+    get desc() {
+      const half = this.options[0].choices.includes(TFC_HALF);
+      return {
+        es: `Elige tu sabor${half ? ' o mitad y mitad (pagas el precio del más caro de los dos)' : ''}.${drink ? ' Incluye una bebida a tu elección.' : ''}`,
+        en: `Choose your flavor${half ? ' or half and half (you pay the price of the pricier of the two)' : ''}.${drink ? ' Includes a drink of your choice.' : ''}`,
+      };
+    },
+    priceBy: 'sabor',
+    prices: Object.fromEntries(TFC_PIZZAS.map((p) => [p.name, p.prices[size]])),
+    flavorsFrom: { size, ids: TFC_PIZZAS.map((p) => p.id) },
+    half: { choice: TFC_HALF, keys: ['mitad1', 'mitad2'] },
+    options: [
+      { key: 'sabor', label: { es: 'Sabor', en: 'Flavor' }, choices: [...flavors, TFC_HALF] },
+      { key: 'mitad1', label: { es: 'Primera mitad', en: 'First half' }, choices: flavors.slice(), when: { key: 'sabor', is: TFC_HALF } },
+      { key: 'mitad2', label: { es: 'Segunda mitad', en: 'Second half' }, choices: flavors.slice(), when: { key: 'sabor', is: TFC_HALF } },
+      ...(drink ? [bebidaIncluida()] : []), // owner, 2026-11-24: «the 10" includes a drink of preference» (the 16" does not)
+    ],
+  };
 }
 
 window.TFC_MENU = [
@@ -164,25 +208,22 @@ window.TFC_MENU = [
       },
       {
         title: { es: 'Las pizzas', en: 'The pizzas' },
-        note: { es: 'Precios 10" / 16". La de 10" incluye una bebida a tu elección.', en: 'Prices 10" / 16". The 10" comes with a drink of your choice.' },
+        // Names «Mitad y mitad» only while a size dish offers it.
+        get note() {
+          const half = this.items.some((it) => it.half && it.options[0].choices.includes(TFC_HALF));
+          return {
+            es: 'Precios 10" / 16". La de 10" incluye una bebida a tu elección.' + (half ? ' «Mitad y mitad»: dos sabores en una pizza, al precio del más caro de los dos.' : ''),
+            en: 'Prices 10" / 16". The 10" comes with a drink of your choice.' + (half ? ' "Half and half": two flavors on one pizza, at the price of the pricier of the two.' : ''),
+          };
+        },
         // Shown above these dishes on the order page (the home menu shows `note`).
         pickNote: { es: 'La pizza de 10" incluye una bebida a tu elección.', en: 'The 10" pizza comes with a drink of your choice.' },
         items: [
-          { id: 'pz-queso', name: 'Queso', desc: { es: 'La clásica de mozzarella', en: 'The mozzarella classic' }, prices: { '10"': 9, '16"': 18 } },
-          { id: 'pz-pepperoni', name: 'Pepperoni', prices: { '10"': 10, '16"': 20 } },
-          { id: 'pz-veggies', name: 'Veggies', desc: { es: 'Vegetales rostizados', en: 'Roasted vegetables' }, prices: { '10"': 12, '16"': 24 } },
-          { id: 'pz-carbonara', name: 'Carbonara', desc: { es: 'Bacon y cebolla, salsa blanca', en: 'Bacon and onion, white sauce' }, prices: { '10"': 12, '16"': 24 } },
-          { id: 'pz-meat', name: 'Meat Lover', prices: { '10"': 13, '16"': 26 } }, // owner, 2026-11-30: lower prices (was 14 / 28) → $13.99 / $26.99
-        ].map((p) => ({
-          ...p,
-          orderable: true,
-          priceBy: 'tamano',
-          options: [
-            { key: 'tamano', label: { es: 'Tamaño', en: 'Size' }, choices: ['10"', '16"'] },
-            // Owner, 2026-11-24: «the 10" includes a drink of preference» (the 16" does not). Price unchanged.
-            bebidaIncluida({ key: 'tamano', is: '10"' }),
-          ],
-        })),
+          // The price list (home menu). Not orderable: they are ordered through the two dishes below.
+          ...TFC_PIZZAS.map((p) => ({ ...p, prices: { ...p.prices }, orderable: false, priceBy: 'tamano' })),
+          pizzaBySize('pz-10', '10"', 'Pizza personal 10"', true),
+          pizzaBySize('pz-16', '16"', 'Pizza grande 16"', false),
+        ],
       },
     ],
   },

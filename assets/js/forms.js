@@ -707,7 +707,7 @@
     // order texts (the criollo plate's Regular/Combo option while the Combo is off).
     function shownOptions(it) { return (it.options || []).filter((o) => !o.hidden); }
     function autoValue(o) { return o.hidden ? (o.choices[0] || '') : ''; }
-    // An option with `when` (menu.js: the drink of the 10" pizza) only applies while another option of the line has that value.
+    // An option with `when` (menu.js: the two halves of «Mitad y mitad») only applies while another option of the line has that value.
     const isOn = (o, l) => !o.when || l.opts[o.when.key] === o.when.is;
     function activeOptions(it, l) { return shownOptions(it).filter((o) => isOn(o, l)); }
     // «Preparación» of a dish with `includes` (menu.js withIncludes): the SECOND choice («Quitar algo») means some items are left out.
@@ -743,6 +743,8 @@
       activeOptions(it, l).forEach((o) => {
         const v = l.opts[o.key];
         if (!v) return;
+        if (it.half && it.half.keys.includes(o.key)) return; // the two halves are written with the half-and-half choice
+        if (it.half && v === it.half.choice) { main.push(`${val(v)}: ${it.half.keys.map((k) => val(l.opts[k] || '')).join(' + ')}`); return; } // «Mitad y mitad: Queso + Pepperoni»
         if (!o.sin) { main.push(val(v)); return; }
         if (!removing(o, l)) { prep.push(forKitchen ? 'con todo' : L('con todo', 'everything on it')); return; }
         leftOut(it, l).forEach((x) => prep.push(forKitchen ? `sin ${x.es.toLowerCase()}` : L(`sin ${x.es.toLowerCase()}`, `no ${x.en.toLowerCase()}`)));
@@ -774,6 +776,8 @@
       const soon = TFC.isSoon(s.id);
       const sh = TFC.time.stationHours(s.id); // «Horario de las pizzas: 10:30 AM – 3:00 PM» (config.stationHours)
       const pickable = (sec) => sec.items.filter((i) => i.orderable && i.available !== false && !TFC.notYet(i));
+      // The two pizza-size dishes (menu.js `flavorsFrom`) show «desde $9.99» on the right and the price of each flavor under the description (five prices would stack on a phone).
+      const pickPrice = (it) => { const m = it.flavorsFrom ? TFC.priceFrom(it) : null; return m != null ? esc(`${L('desde', 'from')} ${TFC.money(m)}`) : TFC.priceHtml(it) || esc(L('precio en mostrador', 'counter price')); };
       // `pickNote` of a section (menu.js; e.g. «La pizza de 10" incluye una bebida a tu elección»), while that section has dishes to order.
       const notes = soon ? [] : s.sections.filter((sec) => sec.pickNote && pickable(sec).some((i) => !TFC.isSoon(i.id))).map((sec) => TFC.pick(sec.pickNote));
       const list = soon ? '' : s.sections.map((sec) => pickable(sec).map((it) => TFC.isSoon(it.id) ? `
@@ -782,8 +786,8 @@
             <span class="pick-right">${TFC.soonTag()}</span>
           </div>` : `
           <button type="button" class="pick-item" data-add="${it.id}">
-            <span class="sr-only">${L('Añadir', 'Add')}: </span><span class="pick-main"><span class="mi-name">${esc(tr(it.name))}${TFC.promoTag(it)}${TFC.dropTag(it)}${TFC.newTag(it)}</span>${it.desc ? `<span class="mi-desc">${esc(TFC.pick(it.desc))}</span>` : ''}</span>
-            <span class="pick-right"><span class="mi-price">${TFC.priceHtml(it) || esc(L('precio en mostrador', 'counter price'))}</span><span class="pick-plus" aria-hidden="true">+</span></span>
+            <span class="sr-only">${L('Añadir', 'Add')}: </span><span class="pick-main"><span class="mi-name">${esc(tr(it.name))}${TFC.promoTag(it)}${TFC.dropTag(it)}${TFC.newTag(it)}</span>${it.desc ? `<span class="mi-desc">${esc(TFC.pick(it.desc))}</span>` : ''}${it.flavorsFrom && TFC.priceLabel(it) ? `<span class="mi-desc">${esc(TFC.priceLabel(it))}</span>` : ''}</span>
+            <span class="pick-right"><span class="mi-price">${pickPrice(it)}</span><span class="pick-plus" aria-hidden="true">+</span></span>
           </button>`).join('')).join('');
       picker.innerHTML = `
         <div class="menu-tabs small">${stations.map((x) => `
@@ -958,7 +962,7 @@
       refreshTotals();
     }
 
-    // Shows the options that apply to the line now (the 10" pizza's drink; the «Quitar algo» boxes) and sets their validity:
+    // Shows the options that apply to the line now (the two pizza halves; the «Quitar algo» boxes) and sets their validity:
     // with «Quitar algo», at least one box must be checked (every box carries the message, so checking any one clears it).
     function syncLine(row, l) {
       const it = allItems[l.id];
@@ -972,6 +976,10 @@
         if (!on && l.opts[o.key]) { l.opts[o.key] = ''; sel.value = ''; }
         wrap.hidden = !on; sel.disabled = !on; sel.required = on;
       });
+      if (it.half) { // half and half: the same flavor twice is just a whole pizza → ask for two different flavors
+        const [a, b] = it.half.keys.map((k) => row.querySelector(`select[data-opt="${k}"]`));
+        if (a && b) b.setCustomValidity(!a.disabled && a.value && a.value === b.value ? L('Elige dos sabores distintos, o escoge un solo sabor.', 'Choose two different flavors, or pick a single flavor.') : '');
+      }
       const box = row.querySelector('[data-sin]');
       if (!box) return;
       const po = prepOption(it);
@@ -1363,7 +1371,7 @@
           if (o.hidden) { l.opts[o.key] = autoValue(o); return; }
           if (l.opts[o.key] && !o.choices.includes(l.opts[o.key])) { l.opts[o.key] = ''; cleared.push(l); }
         });
-        normalizeLine(it, l); // e.g. a 10" pizza whose size was just cleared drops its drink
+        normalizeLine(it, l); // e.g. a pizza whose «Mitad y mitad» was just cleared drops its two halves
       }
       redrawPicker();
       const after = cart.map((l) => linePrice(l));

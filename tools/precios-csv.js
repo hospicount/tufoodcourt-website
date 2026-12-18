@@ -21,6 +21,7 @@ function run(argv) {
   window.TFC_MENU.forEach((s) => s.sections.forEach((sec) => (sec.items || []).forEach((it) => {
     if (seen.has(it.id)) return;
     seen.add(it.id);
+    if (it.flavorsFrom) return; // «Pizza personal 10"» / «Pizza grande 16"»: flavors and prices come from the pz-queso… rows; «Mitad y mitad» is on unless a row says «No» (see README)
     const name = typeof it.name === 'string' ? it.name : it.name.es;
     const line = (opt, price) => rows.push([it.id, s.station.es, name, opt, price == null ? 0 : price, formula(rows.length + 1, !!it.exact), '']); // null price → 0 = mostrador
     if (it.priceBy) Object.keys(it.prices).forEach((o) => line(o, it.prices[o]));

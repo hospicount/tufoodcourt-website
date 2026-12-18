@@ -68,6 +68,7 @@
       d.options.forEach((x) => { x.o.choices = x.choices.slice(); });
       delete it.available;
       delete it.sheetPriced;
+      delete it.halfOff; // «Mitad y mitad» is on unless a «Precios» row says «No» (applyEntries)
     });
   }
 
@@ -143,10 +144,34 @@
     }))));
   }
 
+  // A dish with `flavorsFrom: { size, ids }` («Pizza personal 10"» / «Pizza grande 16"») has no prices of its own: its flavors and their prices are those
+  // of the whole pizzas `ids` at `size`, as the sheet left them (a flavor, or just that size of it, marked «No» leaves the dish too). Its «Sabor» select
+  // also offers the dish's `half.choice` («Mitad y mitad») unless the sheet says «No» on that row (it.halfOff) or fewer than two flavors are on sale; the
+  // two halves' selects list the flavors. Nothing left to sell → the dish is hidden.
+  function syncFlavors() {
+    MENU.forEach((s) => (s.sections || []).forEach((sec) => (sec.items || []).forEach((it) => {
+      const f = it.flavorsFrom;
+      if (!f) return;
+      const prices = {};
+      f.ids.forEach((id) => {
+        const d = has(items, norm(id)) ? items[norm(id)] : null;
+        if (d && d.it.available !== false && !(T.isSoon && T.isSoon(id)) && d.it.prices && has(d.it.prices, f.size)) prices[nameOf(d.it)] = d.it.prices[f.size]; // a pizza in config.comingSoon is not sold either
+      });
+      const flavors = Object.keys(prices);
+      it.prices = prices;
+      if (!flavors.length) it.available = false;
+      const half = !!(it.half && !it.halfOff && flavors.length >= 2);
+      (it.options || []).forEach((o) => {
+        if (o.key === it.priceBy) o.choices = flavors.concat(half ? [it.half.choice] : []);
+        else if (it.half && it.half.keys.indexOf(o.key) >= 0) o.choices = flavors.slice();
+      });
+    })));
+  }
+
   // ---------- entries → menu ----------
   function apply(entries) {
     reset();
-    try { return applyEntries(entries); } finally { syncChoices(); }
+    try { return applyEntries(entries); } finally { syncFlavors(); syncChoices(); }
   }
   // Owner, 2026-11-30: Carnitas replaced Cerdo on every Mexican dish. A sheet row whose Opción still says «Cerdo» applies to «Carnitas»
   // when the dish has Carnitas and no Cerdo, so the old rows keep pricing and hiding the same choice (the loaded potato's «Cerdo / No»
@@ -186,6 +211,16 @@
       const hide = avail === false;
       if (Number.isNaN(price)) warn(`fila ${e.line}: precio «${e.price}» no válido; se mantiene el precio del sitio`);
       if (Number.isNaN(avail)) warn(`fila ${e.line}: no entiendo Disponible «${e.avail}»; el plato se muestra (escribe No o Sí)`);
+      if (it.flavorsFrom) { // «Pizza personal 10"» / «Pizza grande 16"»: flavors and prices come from the pz-queso… rows (syncFlavors); this dish reads only…
+        if (opt && it.half && norm(opt) === norm(it.half.choice)) { // …its «Mitad y mitad» row: «No» turns the choice off, anything else leaves it on
+          if (hasPrice) warn(`fila ${e.line}: «${it.half.choice}» no lleva precio propio (cobra el más caro de los dos sabores); se ignora el precio`);
+          if (hide) { it.halfOff = true; n++; }
+        } else if (!opt) { // a whole-item «No» still hides the dish
+          if (hasPrice) warn(`fila ${e.line}: «${label}» no lleva precio propio (los precios salen de las filas de las pizzas); se ignora el precio`);
+          if (hide) { it.available = false; n++; }
+        } else warn(`fila ${e.line}: «${label}» toma sus sabores y precios de las filas de las pizzas (${it.flavorsFrom.ids.join(', ')}); esta fila se ignora. Para apagar la mitad y mitad la Opción debe decir exactamente «${it.half ? it.half.choice : ''}»`);
+        return;
+      }
       if (it.priceBy) {
         const keys = Object.keys(d.prices || {});
         if (!opt) { // whole-item row for a per-option item: availability applies to all options, the price cannot

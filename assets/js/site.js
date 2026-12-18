@@ -42,8 +42,18 @@
     let r;
     if (it.priceBy) {
       const v = opts && opts[it.priceBy];
-      if (!v || !Object.prototype.hasOwnProperty.call(it.prices || {}, v)) return undefined; // not chosen, or no longer offered (prices sheet)
-      const p = it.prices[v]; r = p == null ? null : adjust(p, it);
+      const own = (k) => !!k && Object.prototype.hasOwnProperty.call(it.prices || {}, k);
+      let p;
+      if (it.half && !it.halfOff && v === it.half.choice) { // half and half (menu.js `half`): the PRICIER of the two flavors, each priced by the dish's own `prices`
+        const ks = it.half.keys.map((k) => opts[k]);
+        if (!ks.every(own)) return undefined; // a half not chosen yet, or a flavor no longer offered (prices sheet)
+        const ps = ks.map((k) => it.prices[k]);
+        p = ps.some((x) => x == null) ? null : Math.max(...ps); // a flavor at counter price makes the whole line counter price
+      } else {
+        if (!own(v)) return undefined; // not chosen, or no longer offered (prices sheet)
+        p = it.prices[v];
+      }
+      r = p == null ? null : adjust(p, it);
     } else r = it.price == null ? null : adjust(it.price, it);
     return r != null && iso && TFC.promoApplies(it, iso) ? TFC.promoPrice(r) : r;
   };
@@ -203,6 +213,9 @@
     if (it.price == null) return '';
     return on || (drop && drop.was('')) ? `<span class="var">${m(it.price, '')}</span>` : m(it.price, '');
   };
+
+  // The lowest price shown for a dish priced by option («desde $9.99» in the order picker for the two pizza-size dishes); null when none is priced.
+  TFC.priceFrom = (it) => { const p = priced(it); return p.length ? Math.min(...p.map(([, v]) => adjust(v, it))) : null; };
 
   // Spanish lives in the HTML; English in TFC_EN keyed by data-i18n. Originals are cached so toggling back works.
   function applyLang() {
@@ -458,7 +471,8 @@
 
   // ---------- menu (home page) ----------
   // Items the owner hid in the prices sheet (Disponible = No) carry available === false; empty sections are skipped.
-  TFC.visibleItems = (sec) => (sec.items || []).filter((it) => it.available !== false && !TFC.notYet(it));
+  // `hideOnMenu` (menu.js): a dish that is only ordered (the two pizza-size dishes), not listed in the menus.
+  TFC.visibleItems = (sec) => (sec.items || []).filter((it) => it.available !== false && !TFC.notYet(it) && !it.hideOnMenu);
   function renderMenu() {
     const root = document.querySelector('[data-menu]');
     if (!root) return;
@@ -673,7 +687,7 @@
     const names = [];
     let min = null;
     if (st) (st.sections || []).forEach((sec) => TFC.visibleItems(sec).forEach((it) => {
-      if (!it.orderable || TFC.isSoon(it.id) || it.priceBy !== 'tamano') return;
+      if (TFC.isSoon(it.id) || it.priceBy !== 'tamano') return; // the five whole pizzas (priced by size) are the price list; they are ordered through pz-10 / pz-16
       names.push(TFC.tr(it.name));
       const regs = it.priceBy ? priced(it).map(([, v]) => adjust(v, it)) : (it.price == null ? [] : [adjust(it.price, it)]);
       regs.forEach((r) => { if (min == null || r < min) min = r; });

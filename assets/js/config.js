@@ -96,6 +96,7 @@ window.TFC_CONFIG = {
     const limited = {
       hours: ['09:00', '13:30'],
       menu: ['pizza', 'mexicano', 'bebidas'],
+      stationHours: { pizza: { from: '09:00' } }, // owner, 2026-12-18: «pizza from 9am too» (the usual 10:30 AM start does not apply on these days; it ends when the day does, 1:30 PM)
       label: { es: 'Menú limitado', en: 'Limited menu' },
       only: { es: 'solo pizza y mexicano', en: 'pizza and Mexican food only' },
     };

@@ -172,8 +172,9 @@
       const iso = addDays(now.iso, i);
       if (isoDow(iso) !== p.day) continue;
       if (TFC.time.closedDate(iso)) continue; // a holiday (config.closedDates): no promotion that week
-      if (i === 0 && now.min >= TFC.time.sameDayUntil(h)) continue; // last call has passed: the next one
-      return { iso, days: i, today: i === 0, until: TFC.time.sameDayUntil(h) };
+      const hh = TFC.time.hoursOn(iso) || h; // that date's own hours (config.specialDays) when it has them
+      if (i === 0 && now.min >= TFC.time.sameDayUntil(hh)) continue; // last call has passed: the next one
+      return { iso, days: i, today: i === 0, until: TFC.time.sameDayUntil(hh) };
     }
     return null;
   };
@@ -366,21 +367,75 @@
     es: ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'],
     en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
   };
-  // «Cerrado: jueves 24 de diciembre (Nochebuena) · viernes 25 de diciembre (Navidad)» for the closed dates of the next `days` days that fall on
-  // an opening day ('' when there are none). For the home «Horario» card.
-  function closuresText(days) {
-    const out = [];
+  // config.specialDays (a day with its own hours and/or a limited menu): the entry for `iso` (YYYY-MM-DD), else null. A closed date is NOT filtered
+  // out here (closedDate wins in the callers that need it: menuLimit, scheduleNotes and the order form).
+  const special = (iso) => {
+    const m = C.specialDays;
+    return m && typeof m === 'object' && /^\d{4}-\d{2}-\d{2}$/.test(String(iso || '')) && Object.prototype.hasOwnProperty.call(m, iso) && m[iso] && typeof m[iso] === 'object' ? m[iso] : null;
+  };
+  const isoDayOfWeek = (iso) => { const [y, mo, d] = String(iso).split('-').map(Number); return new Date(y, mo - 1, d, 12).getDay(); };
+  // The opening hours of the date `iso` in minutes [open, close]: the day's own hours (config.specialDays) or else the weekly hours of its weekday;
+  // null for a closed or «soon» weekday. Holidays (config.closedDates) are NOT considered here (see closedDate).
+  const hoursOn = (iso) => {
+    const s = special(iso);
+    if (s && Array.isArray(s.hours) && s.hours.length === 2) return [toMin(s.hours[0]), toMin(s.hours[1])];
+    return dayHours(isoDayOfWeek(iso));
+  };
+  // The limited menu of the date `iso` (config.specialDays[iso].menu), or null for a day with the usual full menu (and for a closed date):
+  // { stations: [ids sold that day], only: «solo pizza y mexicano», label: «Menú limitado» } in the current language.
+  const menuLimit = (iso) => {
+    const s = special(iso);
+    if (!s || !Array.isArray(s.menu) || closedDate(iso)) return null;
+    return { stations: s.menu.slice(), only: String(TFC.pick(s.only) || '').trim(), label: String(TFC.pick(s.label) || '').trim() };
+  };
+  // «lunes 21 – miércoles 23 de diciembre» / «jueves 31 de diciembre – domingo 10 de enero» (English: «Monday, December 21 – Wednesday, December 23»).
+  const dayText = (iso) => {
+    const [, mo, d] = iso.split('-').map(Number), dow = isoDayOfWeek(iso);
+    return lang === 'en' ? `${DAY_NAMES.en[dow]}, ${MONTH_NAMES.en[mo - 1]} ${d}` : `${DAY_NAMES.es[dow]} ${d} de ${MONTH_NAMES.es[mo - 1]}`;
+  };
+  const runText = (a, b) => {
+    if (a === b) return dayText(a);
+    const [, ma, da] = a.split('-').map(Number), [, mb, db] = b.split('-').map(Number);
+    if (lang !== 'en' && ma === mb) return `${DAY_NAMES.es[isoDayOfWeek(a)]} ${da} – ${DAY_NAMES.es[isoDayOfWeek(b)]} ${db} de ${MONTH_NAMES.es[mb - 1]}`;
+    return `${dayText(a)} – ${dayText(b)}`;
+  };
+  // The lines for the home «Horario» card, every page's footer and the schedule notice, for what happens in the next `days` days on top of the
+  // weekly hours (a range that starts inside that window is followed to its end). Consecutive days with the same reason or the same hours become one range:
+  //   «Menú limitado (solo pizza y mexicano) · 9:00 AM – 1:30 PM: lunes 21 – miércoles 23 de diciembre · lunes 28 – miércoles 30 de diciembre»
+  //   «Cerrado: jueves 24 – domingo 27 de diciembre (Navidad) · jueves 31 de diciembre – domingo 10 de enero (Cierre de fin de año)»
+  // A closed range is listed only when it takes away days the week would be open. Returns [] when there is nothing to say.
+  function scheduleNotes(days) {
     const t = todayPR();
-    for (let i = 0; i <= days; i++) {
+    const horizon = addDays(t, days);
+    const limited = [], closed = [];
+    const add = (list, iso, key, extra) => {
+      const last = list[list.length - 1];
+      if (last && last.key === key && addDays(last.b, 1) === iso) { last.b = iso; last.week = last.week || !!(extra && extra.week); } else list.push({ a: iso, b: iso, key, week: !!(extra && extra.week), ...extra });
+    };
+    for (let i = 0; i <= days + 60; i++) {
       const iso = addDays(t, i);
       const cd = closedDate(iso);
-      const [y, mo, d] = iso.split('-').map(Number);
-      const dow = new Date(y, mo - 1, d, 12).getDay();
-      if (!cd || !Array.isArray(C.schedule[dow])) continue;
-      const day = lang === 'en' ? `${DAY_NAMES.en[dow]}, ${MONTH_NAMES.en[mo - 1]} ${d}` : `${DAY_NAMES.es[dow]} ${d} de ${MONTH_NAMES.es[mo - 1]}`;
-      out.push(cd.label ? `${day} (${cd.label})` : day);
+      if (cd) { add(closed, iso, cd.label, { label: cd.label, week: Array.isArray(C.schedule[isoDayOfWeek(iso)]) }); continue; }
+      const s = special(iso), h = hoursOn(iso);
+      if (s && h && (Array.isArray(s.hours) || Array.isArray(s.menu))) {
+        const ml = menuLimit(iso);
+        add(limited, iso, `${h[0]}-${h[1]}|${ml ? ml.label + '|' + ml.only : ''}`, { h, ml });
+      }
     }
-    return out.length ? `${lang === 'en' ? 'Closed' : 'Cerrado'}: ${out.join(' · ')}` : '';
+    const out = [];
+    const groups = [];
+    limited.filter((r) => r.a <= horizon).forEach((r) => {
+      const g = groups.find((x) => x.key === r.key);
+      if (g) g.runs.push(r); else groups.push({ key: r.key, h: r.h, ml: r.ml, runs: [r] });
+    });
+    groups.forEach((g) => {
+      const name = g.ml && g.ml.label ? g.ml.label : (lang === 'en' ? 'Special hours' : 'Horario especial');
+      const only = g.ml && g.ml.only ? ` (${g.ml.only})` : '';
+      out.push(`${name}${only} · ${fmtRange(g.h[0], g.h[1])}: ${g.runs.map((r) => runText(r.a, r.b)).join(' · ')}`);
+    });
+    const cl = closed.filter((r) => r.a <= horizon && r.week);
+    if (cl.length) out.push(`${lang === 'en' ? 'Closed' : 'Cerrado'}: ${cl.map((r) => runText(r.a, r.b) + (r.label ? ` (${r.label})` : '')).join(' · ')}`);
+    return out;
   }
   // Consecutive days with identical hours are grouped: "Lunes a viernes · 5:45 AM – 3:00 PM".
   function dayGroups() {
@@ -405,7 +460,14 @@
       ? `${groupLabel(g)} · ${fmt12(g.hours[0])} – ${fmt12(g.hours[1])}`
       : `${groupLabel(g)} · ${g.state === 'soon' ? (lang === 'en' ? 'coming soon' : 'próximamente') : (lang === 'en' ? 'closed' : 'cerrado')}`));
   }
-  function lastCallText() {
+  function lastCallText(weeklyOnly) {
+    const td = todayPR(), sp = special(td);
+    if (!weeklyOnly && sp && Array.isArray(sp.hours) && !closedDate(td)) { // today has its own hours (config.specialDays): say THAT last call, not the weekly one
+      const t = sameDayUntil(hoursOn(td));
+      return lang === 'en'
+        ? `Same-day orders: today until ${fmt12(t)}. You can also schedule for another day.`
+        : `Pedidos para el mismo día: hoy hasta ${Math.floor(t / 60) % 12 === 1 ? 'la' : 'las'} ${fmt12(t)}. También puedes programar tu pedido para otro día.`;
+    }
     const parts = dayGroups().filter((g) => g.hours).map((g) => {
       const t = sameDayUntil(g.hours);
       if (lang === 'en') return `${groupLabel(g)} until ${fmt12(t)}`;
@@ -416,13 +478,21 @@
       : `Pedidos para el mismo día: ${parts.join(' y ')}. También puedes programar tu pedido para otro día.`;
   }
   // config.stationHours (e.g. pizzas 10:30 AM – 3:00 PM) → { open, close (minutes), label, text }, or null for a station/dish without a limit.
-  function stationHours(id) {
-    const h = C.stationHours && C.stationHours[id];
+  // With a date (`iso`): the entry of config.specialDays[iso].stationHours overrides the usual one field by field, and the end never runs past the
+  // closing time of that day (pizzas on a day that closes at 1:30 PM end at 1:30 PM).
+  function stationHours(id, iso) {
+    let h = C.stationHours && C.stationHours[id];
+    const sp = iso ? special(iso) : null;
+    const o = sp && sp.stationHours && sp.stationHours[id];
+    if (o && typeof o === 'object') h = { ...(h || {}), ...o };
     if (!h || !h.from || !h.until) return null;
-    const open = toMin(h.from), close = toMin(h.until);
+    const open = toMin(h.from);
+    let close = toMin(h.until);
+    const day = iso ? hoursOn(iso) : null;
+    if (day) close = Math.min(close, day[1]);
     return { open, close, label: TFC.pick(h.label) || id, text: fmtRange(open, close) };
   }
-  TFC.time = { toMin, fmt12, fmtRange, dayHours, windows, dayState, closedDate, closuresText, dayName: (d) => DAY_NAMES[lang][d], hoursLines, lastCallText, stationHours, sameDayUntil };
+  TFC.time = { toMin, fmt12, fmtRange, dayHours, hoursOn, special, menuLimit, windows, dayState, closedDate, scheduleNotes, dayName: (d) => DAY_NAMES[lang][d], hoursLines, lastCallText, stationHours, sameDayUntil };
 
   // ---------- config bindings ----------
   function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
@@ -440,17 +510,24 @@
       if (input.disabled) input.checked = false;
     });
     document.querySelectorAll('[data-cfg]').forEach((el) => {
-      const v = el.dataset.cfg === 'hours' ? hoursLines().concat(closuresText(21) || []) : TFC.pick(C[el.dataset.cfg]);
+      const v = el.dataset.cfg === 'hours' ? hoursLines().concat(scheduleNotes(21)) : TFC.pick(C[el.dataset.cfg]);
       const text = Array.isArray(v) ? v.map(esc).join('<br>') : esc(v ?? '');
       el.innerHTML = text;
       el.hidden = !text; // a cleared config value hides its element instead of leaving an empty pill/line
+    });
+    // «Horario especial»: a strip (home + order page) that shows while a limited-menu day, a closure or special hours is coming up in the next 3 weeks.
+    document.querySelectorAll('[data-schedule-notice]').forEach((el) => {
+      const lines = scheduleNotes(21);
+      el.hidden = !lines.length;
+      el.innerHTML = lines.length ? `<span class="notice-icon" aria-hidden="true">📅</span><div><strong>${lang === 'en' ? 'Special hours' : 'Horario especial'}</strong>${lines.map((x) => `<br>${esc(x)}`).join('')}</div>` : '';
     });
     document.querySelectorAll('[data-cfg-pay]').forEach((el) => { el.textContent = listText(C.paymentOptions); });
     document.querySelectorAll('[data-cfg-instagram]').forEach((el) => { // «Síguenos @…» on the /qr/ sign: hidden while there is no handle
       el.hidden = !C.instagram;
       el.querySelectorAll('[data-cfg-instagram-handle]').forEach((h) => { h.textContent = '@' + (C.instagram || ''); });
     });
-    document.querySelectorAll('[data-cfg-lastcall]').forEach((el) => { el.textContent = lastCallText(); });
+    // data-cfg-lastcall="weekly": always the weekly wording (the printable QR sign, which must not say «hoy hasta la 1:30 PM» on a special day)
+    document.querySelectorAll('[data-cfg-lastcall]').forEach((el) => { el.textContent = lastCallText(el.dataset.cfgLastcall === 'weekly'); });
     document.querySelectorAll('[data-cfg-hours-inline]').forEach((el) => { el.textContent = hoursLines().join(' · '); });
     document.querySelectorAll('[data-cfg-maps]').forEach((a) => {
       a.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(C.mapsQuery);
@@ -493,7 +570,7 @@
     const s = stations.find((x) => x.id === active);
     const soon = TFC.isSoon(s.id); // a preview: dishes without prices (they are announced when the station opens)
     const live = soon ? '' : liveIso(); // today's date while the weekly promotion is live: promo dishes show «was → now» prices
-    const sh = TFC.time.stationHours(s.id); // «Horario de las pizzas: 10:30 AM – 3:00 PM» (config.stationHours)
+    const sh = TFC.time.stationHours(s.id, todayPR()); // «Horario de las pizzas: 10:30 AM – 3:00 PM» (config.stationHours; today's own hours on a special day)
     const sections = s.sections.filter((sec) => sec.groups || TFC.visibleItems(sec).length).map((sec) => `
       <section class="menu-section">
         <h3>${esc(TFC.pick(sec.title))}</h3>
@@ -717,7 +794,7 @@
     const html = offer.names.map((n) => `<li>${esc(n)}</li>`).join('');
     if (list && list.dataset.key !== html) { list.dataset.key = html; list.innerHTML = html; }
     const fine = el.querySelector('[data-pz-fine]');
-    const pzHours = TFC.time.stationHours('pizza'); // «10:30 AM – 3:00 PM» first (config.stationHours)
+    const pzHours = TFC.time.stationHours('pizza', todayPR()); // «10:30 AM – 3:00 PM» first (config.stationHours)
     if (fine) fine.textContent = `${pzHours ? pzHours.text + ' · ' : ''}${C.deliveryPaused ? (en ? 'Pickup at the counter' : 'Recogido en el mostrador') : (en ? 'Pickup or delivery' : 'Recogido o delivery')}\u00a0· ${en ? 'Prices before IVU' : 'Precios sin IVU'}`;
     el.hidden = false;
     return true;

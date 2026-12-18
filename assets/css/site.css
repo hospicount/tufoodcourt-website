@@ -445,6 +445,7 @@ p { margin: 0 0 1em; }
 .menu-tab[aria-pressed="true"].tab-amber { background: var(--amber); border-color: var(--amber); color: var(--green-deep); }
 .menu-tab[aria-pressed="true"].tab-cream { background: var(--green-deep); border-color: var(--green-deep); color: #fff; }
 .menu-tabs.small .menu-tab { font-size: .9rem; padding: .5em 1em; }
+.menu-tab.is-off:not([aria-pressed="true"]) { opacity: .55; text-decoration: line-through; } /* a station that is not sold on the chosen date (config.specialDays) */
 .menu-panel { background: var(--paper); border-radius: var(--radius); padding: 30px; border-top: 8px solid var(--green); box-shadow: var(--shadow); }
 .menu-panel.panel-red { border-top-color: var(--red); }
 .menu-panel.panel-amber { border-top-color: var(--amber); }
@@ -558,6 +559,7 @@ p { margin: 0 0 1em; }
 }
 .notice strong { color: var(--green-deep); }
 .notice-icon { font-size: 1.4rem; line-height: 1; }
+.sched-note-wrap .sched-note { margin: 14px 0 0; } /* the special-hours strip at the top of the home page (same .notice box as on the order page); the spacing is on the strip so a hidden strip leaves no band */
 fieldset { border: 0; padding: 0; margin: 0 0 30px; min-width: 0; }
 legend { font-family: var(--font-display); font-size: 1.3rem; color: var(--green); margin-bottom: 14px; padding: 0; display: flex; align-items: center; gap: 10px; }
 legend .n { width: 32px; height: 32px; border-radius: 50%; background: var(--red-deep); color: #fff; display: inline-grid; place-items: center; font-size: 1rem; flex: none; }

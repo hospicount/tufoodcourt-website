@@ -59,13 +59,50 @@ window.TFC_CONFIG = {
   // (Navidad)»), a weekly promotion, if one is on, is skipped (no banner, no promo prices), «Hoy en la línea criolla» shows nothing, and the hours
   // lines (home «Horario» card + every page's footer) list the closures of the next 3 weeks. Catering requests are not limited (the owner arranges those). A past date can be
   // deleted or left; it does nothing. Owner, 2026-11-27: closed on all these days (open on Jan 11 Hostos and Jan 18 MLK).
+  // Owner, 2026-12-18 (replaces the list of 11-27): «From the 24th to 27th closed and from the 31st of December to the 10th of January, we will be closed».
+  // Consecutive days with the same reason show as one range in the hours lines («jueves 24 – domingo 27 de diciembre (Navidad)»), so keep
+  // the same wording across a range. The weekly schedule resumes on Mon 2027-01-11 (Hostos Day: open, as decided 2026-11-27).
   closedDates: {
-    '2026-12-24': { es: 'Nochebuena', en: 'Christmas Eve' },
-    '2026-12-25': { es: 'Navidad', en: 'Christmas Day' },
-    '2026-12-31': { es: 'Despedida de año', en: 'New Year\'s Eve' },
-    '2027-01-01': { es: 'Año Nuevo', en: 'New Year\'s Day' },
-    '2027-01-06': { es: 'Día de Reyes', en: 'Three Kings Day' },
+    '2026-12-24': { es: 'Navidad', en: 'Christmas' },
+    '2026-12-25': { es: 'Navidad', en: 'Christmas' },
+    '2026-12-26': { es: 'Navidad', en: 'Christmas' },
+    '2026-12-27': { es: 'Navidad', en: 'Christmas' },
+    '2026-12-31': { es: 'Cierre de fin de año', en: 'Year-end closure' },
+    '2027-01-01': { es: 'Cierre de fin de año', en: 'Year-end closure' },
+    '2027-01-02': { es: 'Cierre de fin de año', en: 'Year-end closure' },
+    '2027-01-03': { es: 'Cierre de fin de año', en: 'Year-end closure' },
+    '2027-01-04': { es: 'Cierre de fin de año', en: 'Year-end closure' },
+    '2027-01-05': { es: 'Cierre de fin de año', en: 'Year-end closure' },
+    '2027-01-06': { es: 'Cierre de fin de año', en: 'Year-end closure' },
+    '2027-01-07': { es: 'Cierre de fin de año', en: 'Year-end closure' },
+    '2027-01-08': { es: 'Cierre de fin de año', en: 'Year-end closure' },
+    '2027-01-09': { es: 'Cierre de fin de año', en: 'Year-end closure' },
+    '2027-01-10': { es: 'Cierre de fin de año', en: 'Year-end closure' },
   },
+  // Days with their OWN hours and/or a LIMITED MENU, on top of the weekly schedule. Key = 'YYYY-MM-DD' (Puerto Rico date); a date in
+  // closedDates above wins (that day is closed). Each entry may have:
+  //   hours        ['HH:MM', 'HH:MM']  open, close that day instead of the weekly hours (it can open a day the week leaves closed). The order
+  //                time windows, the last call and the hours lines follow by themselves.
+  //   menu         station ids from menu.js that are sold that day (criollo, desayuno, pizza, mexicano, ensaladas, postres, bebidas). Anything
+  //                else cannot be ordered for that date (the picker says so; a cart that already has it must drop it or change the date),
+  //                and «Hoy en la línea criolla» shows nothing when 'criollo' is not in the list. Leave it out for the usual full menu.
+  //   only         { es, en } the limited menu in a sentence («solo pizza y mexicano»); label { es, en } its name («Menú limitado»).
+  //   stationHours { stationId: { from, until } } hours of a station that day (same idea as config.stationHours below; any field left out
+  //                keeps the usual value; `until` can never run past the closing time of the day).
+  // Owner, 2026-12-18: «from the 21st to 23rd of December and 28th to 30th as Limited Menu, no criollo, only pizza and mexican … On the dates
+  // that we are going to be opened, it will be from 9am to 1:30pm». Drinks stay (they come with the dishes); breakfast, salads and desserts do not.
+  // Also hand-typed (not derived): the specialOpeningHoursSpecification JSON-LD at the top of index.html and the README.
+  specialDays: (() => {
+    const limited = {
+      hours: ['09:00', '13:30'],
+      menu: ['pizza', 'mexicano', 'bebidas'],
+      label: { es: 'Menú limitado', en: 'Limited menu' },
+      only: { es: 'solo pizza y mexicano', en: 'pizza and Mexican food only' },
+    };
+    const days = {};
+    ['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-28', '2026-12-29', '2026-12-30'].forEach((d) => { days[d] = limited; });
+    return days;
+  })(),
   // Hours of a station (or a single dish) inside the opening hours — owner, 2026-11-24: «The pizza hours are from 10:30am up to 3pm».
   // Key = station id or dish id from menu.js; `from`/`until` = 24-hour 'HH:MM'; `label` = how sentences name it («Horario de las pizzas»).
   // An order (or an addition) with one of these dishes only offers time windows inside those hours: starting at `from` or later and

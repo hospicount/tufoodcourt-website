@@ -40,6 +40,10 @@
     return new Date(Date.UTC(+p.year, +p.month - 1, +p.day + (offsetDays || 0))).toISOString().slice(0, 10);
   }
   function parseISO(iso) { const [y, m, d] = String(iso).split('-').map(Number); return new Date(y, m - 1, d); }
+  function fmtDay(iso, loc) { // «lunes 21 de diciembre» (no year), for the short notices about a date
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso || '')) return iso || '';
+    return parseISO(iso).toLocaleDateString(loc || locale(), { weekday: 'long', day: 'numeric', month: 'long' });
+  }
   function fmtDate(iso, loc) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(iso || '')) return iso || '';
     return parseISO(iso).toLocaleDateString(loc || locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -690,6 +694,14 @@
     const wantStation = new URLSearchParams(location.search).get('estacion') || '';
     if (window.TFC_MENU.some((x) => x.id === wantStation && !TFC.isSoon(x.id))) station = wantStation;
     let toastTimer = null;
+    // On a limited-menu day (config.specialDays[date].menu) the picker must not open on a station that is not sold: it moves to the first one that is
+    // (when the date is set and when it changes; a tab the customer clicks themselves stays, with its «No se sirve ese día»).
+    function fitStation() {
+      const iso = orderISO(), ml = iso && TFC.time.menuLimit ? TFC.time.menuLimit(iso) : null;
+      if (!ml || ml.stations.includes(station)) return;
+      const next = window.TFC_MENU.find((x) => ml.stations.includes(x.id) && !TFC.isSoon(x.id));
+      if (next) station = next.id;
+    }
 
     // Hidden items (prices sheet: Disponible = No) stay indexed; the 'tfc:prices' handler below removes them from the cart.
     let allItems = {};
@@ -774,13 +786,17 @@
       const stations = window.TFC_MENU;
       const s = stations.find((x) => x.id === station);
       const soon = TFC.isSoon(s.id);
-      const sh = TFC.time.stationHours(s.id); // «Horario de las pizzas: 10:30 AM – 3:00 PM» (config.stationHours)
+      // The date the order is for: on a limited-menu day (config.specialDays[date].menu) only some stations are sold; the others say so instead of offering dishes.
+      const day = orderISO(), ml = day && TFC.time.menuLimit ? TFC.time.menuLimit(day) : null;
+      const offDay = (id) => !!ml && !ml.stations.includes(id);
+      const off = offDay(s.id);
+      const sh = TFC.time.stationHours(s.id, day); // «Horario de las pizzas: 10:30 AM – 3:00 PM» (config.stationHours; its own hours on a special day)
       const pickable = (sec) => sec.items.filter((i) => i.orderable && i.available !== false && !TFC.notYet(i));
       // The two pizza-size dishes (menu.js `flavorsFrom`) show «desde $9.99» on the right and the price of each flavor under the description (five prices would stack on a phone).
       const pickPrice = (it) => { const m = it.flavorsFrom ? TFC.priceFrom(it) : null; return m != null ? esc(`${L('desde', 'from')} ${TFC.money(m)}`) : TFC.priceHtml(it) || esc(L('precio en mostrador', 'counter price')); };
       // `pickNote` of a section (menu.js; e.g. «La pizza de 10" incluye una bebida a tu elección»), while that section has dishes to order.
       const notes = soon ? [] : s.sections.filter((sec) => sec.pickNote && pickable(sec).some((i) => !TFC.isSoon(i.id))).map((sec) => TFC.pick(sec.pickNote));
-      const list = soon ? '' : s.sections.map((sec) => pickable(sec).map((it) => TFC.isSoon(it.id) ? `
+      const list = soon || off ? '' : s.sections.map((sec) => pickable(sec).map((it) => TFC.isSoon(it.id) ? `
           <div class="pick-item pick-soon">
             <span class="pick-main"><span class="mi-name">${esc(tr(it.name))}</span>${it.desc ? `<span class="mi-desc">${esc(TFC.pick(it.desc))}</span>` : ''}</span>
             <span class="pick-right">${TFC.soonTag()}</span>
@@ -791,14 +807,16 @@
           </button>`).join('')).join('');
       picker.innerHTML = `
         <div class="menu-tabs small">${stations.map((x) => `
-          <button type="button" class="menu-tab tab-${x.color}" aria-pressed="${x.id === station}" data-station="${x.id}">${esc(TFC.pick(x.station))}${TFC.isSoon(x.id) ? ' ' + TFC.soonTag() : ''}</button>`).join('')}
+          <button type="button" class="menu-tab tab-${x.color}${offDay(x.id) ? ' is-off' : ''}" aria-pressed="${x.id === station}" data-station="${x.id}">${esc(TFC.pick(x.station))}${TFC.isSoon(x.id) ? ' ' + TFC.soonTag() : ''}</button>`).join('')}
         </div>
-        ${station === 'criollo' ? '<div class="criollo-today compact" data-criollo-today hidden></div>' : ''}
-        ${!soon && sh ? `<p class="pick-hours">${esc(adding
+        ${ml ? `<p class="pick-hours">${esc(L(`${fmtDay(day)}: ${ml.label.toLowerCase() || 'menú limitado'} (${ml.only}).`, `${fmtDay(day)}: ${ml.label.toLowerCase() || 'limited menu'} (${ml.only}).`))}</p>` : ''}
+        ${station === 'criollo' && !off ? '<div class="criollo-today compact" data-criollo-today hidden></div>' : ''}
+        ${!soon && !off && sh ? `<p class="pick-hours">${esc(adding
           ? L(`Horario de ${sh.label}: ${sh.text}. Una adición mantiene la hora de tu pedido.`, `Hours for ${sh.label}: ${sh.text}. An addition keeps your order's time.`)
           : L(`Horario de ${sh.label}: ${sh.text}. Con ${sh.label} en tu pedido, solo puedes elegir horas dentro de ese horario.`, `Hours for ${sh.label}: ${sh.text}. With ${sh.label} in your order, only times within those hours can be chosen.`))}</p>` : ''}
         ${notes.map((n) => `<p class="pick-hours">${esc(n)}</p>`).join('')}
         <div class="pick-list">${soon ? `<p class="soon-note">${L('<strong>Próximamente.</strong> Esta estación abre muy pronto. Por ahora puedes pedir de las demás estaciones.', '<strong>Coming soon.</strong> This station opens soon. For now you can order from the other stations.')}</p>`
+          : off ? `<p class="soon-note">${L(`<strong>No se sirve ese día.</strong> El ${esc(fmtDay(day))} servimos un menú limitado (${esc(ml.only)}). Elige otra estación${adding ? '' : ' u otra fecha'}.`, `<strong>Not served that day.</strong> On ${esc(fmtDay(day))} we serve a limited menu (${esc(ml.only)}). Choose another station${adding ? '' : ' or another date'}.`)}</p>`
           : list || `<p class="menu-empty">${L('Sin platos disponibles por ahora.', 'No dishes available right now.')}</p>`}</div>`;
       picker.querySelectorAll('[data-station]').forEach((b) => b.addEventListener('click', () => {
         station = b.dataset.station; renderPicker();
@@ -939,6 +957,8 @@
       if (limitNoticeText && live) live.textContent += ` ${limitNoticeText}`;
       drawPickupNotice();
       if (pickupClash() && live) live.textContent += ` ${pickupText()}`;
+      drawMenuNotice();
+      if (menuClash() && live) live.textContent += ` ${menuText(menuClash())}`;
       list.querySelectorAll('.cart-line').forEach((row) => {
         const l = cart.find((x) => x.uid === row.dataset.uid);
         const qty = row.querySelector('input[type=number]');
@@ -1147,6 +1167,45 @@
       if (say && live) live.textContent = pickupText();
     }
 
+    // ----- limited-menu days (config.specialDays[date].menu: Dec 21–23 and 28–30 sell only pizza and Mexican food) -----
+    // The cart lines whose station is not sold on the order's date (an addition keeps the date of the order it adds to): { iso, ml, names } or null.
+    // Same idea as the pickup-only dishes above: a notice above the cart, the date field's own message, and check() holds the send.
+    function menuClash() {
+      const iso = orderISO(), ml = iso && TFC.time.menuLimit ? TFC.time.menuLimit(iso) : null;
+      if (!ml) return null;
+      const names = [...new Set(cart.filter((l) => { const it = allItems[l.id]; return it && !ml.stations.includes(it.station.id); }).map((l) => tr(l.name)))];
+      return names.length ? { iso, ml, names: names.join(', ') } : null;
+    }
+    function menuText(c) {
+      const day = fmtDay(c.iso);
+      return adding
+        ? L(`El ${day} servimos un menú limitado (${c.ml.only}) y ${c.names} no está en él. Quítalo de esta adición y haz un pedido aparte para otra fecha.`,
+          `On ${day} we serve a limited menu (${c.ml.only}) and ${c.names} is not on it. Remove it from this addition and place a separate order for another date.`)
+        : L(`El ${day} servimos un menú limitado (${c.ml.only}). Quita ${c.names} de tu pedido o elige otra fecha.`,
+          `On ${day} we serve a limited menu (${c.ml.only}). Remove ${c.names} from your order or choose another date.`);
+    }
+    function drawMenuNotice(say) {
+      const old = list.querySelector('[data-menu-notice]');
+      if (old) old.remove();
+      const c = menuClash();
+      if (!c) return;
+      const box = document.createElement('p');
+      box.className = 'field-error cart-notice';
+      box.dataset.menuNotice = '';
+      box.tabIndex = -1; // focusable when a send is held and there is no button (an addition)
+      box.textContent = menuText(c);
+      if (!adding) {
+        const go = document.createElement('button');
+        go.type = 'button';
+        go.className = 'link-btn';
+        go.textContent = L('Cambiar la fecha', 'Change the date');
+        go.addEventListener('click', () => { date.scrollIntoView(scrollOpts()); date.focus({ preventScroll: true }); });
+        box.append(' ', go);
+      }
+      list.prepend(box);
+      if (say && live) live.textContent = menuText(c);
+    }
+
     // Owner switch (config.deliveryPaused): the Delivery option stays visible but can't be chosen, and a notice says why;
     // pickup keeps working. An addition to a delivery order already sent keeps its frozen details (it never reads this radio).
     const pauseBanner = document.createElement('div');
@@ -1172,13 +1231,14 @@
     const plural = (n) => (TFC.lang() === 'en' ? n + 's' : (n.endsWith('s') ? n : n + 's'));
     // ----- station hours (config.stationHours): pizzas only from 10:30 AM, so a cart with pizza only offers windows inside those hours -----
     // The hours that every limited station/dish in the cart shares (open = latest start, close = earliest end), or null.
-    function cartLimit() {
+    function cartLimit(iso) {
       let lim = null;
+      const day = iso || orderISO(); // station hours can differ on a special day (config.specialDays): the date asked for, else the order's (an addition keeps its own)
       cart.forEach((l) => {
         const it = allItems[l.id];
         if (!it) return;
         [it.station.id, l.id].forEach((k) => {
-          const h = TFC.time.stationHours(k);
+          const h = TFC.time.stationHours(k, day);
           if (!h) return;
           if (!lim) lim = { open: h.open, close: h.close, labels: [h.label] };
           else {
@@ -1225,12 +1285,12 @@
     }
     function availability(iso) {
       const dow = parseISO(iso).getDay();
-      const h = T.dayHours(dow);
+      const h = T.hoursOn ? T.hoursOn(iso) : T.dayHours(dow); // the day's own hours (config.specialDays) or its weekday's
       if (!h) return { closed: true, soon: !!T.dayState && T.dayState(dow) === 'soon', slots: [], open: 0, storeOpen: 0, lim: null };
       const off = T.closedDate ? T.closedDate(iso) : null; // a holiday (config.closedDates)
       if (off) return { closed: true, holiday: off, soon: false, slots: [], open: 0, storeOpen: 0, lim: null };
       const today = iso === todayISO(0);
-      const lim = cartLimit();
+      const lim = cartLimit(iso);
       const wins = T.windows(h); // 30-minute windows on the clock; an opening at 5:45 AM adds a short «5:45 – 6:00 AM» first
       const final = wins.length ? wins[wins.length - 1].s : null;
       // A window needs orderLeadMinutes of notice, except the day's last one with config.lastWindowUntilClose (orderable until it
@@ -1240,7 +1300,7 @@
         return { t: s, e, label: T.fmtRange(s, e), past: today && e <= nowMin() + lead, out: !!lim && outOf(lim, s, e) };
       });
       return {
-        closed: false, slots, lim,
+        closed: false, slots, lim, hours: h, special: !!(T.special && T.special(iso)), menu: T.menuLimit ? T.menuLimit(iso) : null, // menu = the limited menu of that date (config.specialDays) or null
         open: slots.filter((x) => !x.past && !x.out).length,
         storeOpen: slots.filter((x) => !x.past).length, // what the day offers without the station-hours limit
       };
@@ -1248,7 +1308,14 @@
     // The chosen window disappeared only because of the station hours (not because it passed).
     const goneByLimit = (a, label) => !!a.lim && a.slots.some((x) => x.label === label && x.out && !x.past);
     let winDay = '';
+    // A day with its own hours or a limited menu (config.specialDays) says so first: «Ese día abrimos 9:00 AM – 1:30 PM con menú limitado: solo pizza y mexicano.»
     function hintText(a) {
+      const own = !a.closed && a.special && a.hours
+        ? L(`Ese día abrimos ${T.fmtRange(a.hours[0], a.hours[1])}${a.menu ? ` con ${a.menu.label.toLowerCase() || 'menú limitado'}: ${a.menu.only}.` : '.'} `,
+          `That day we are open ${T.fmtRange(a.hours[0], a.hours[1])}${a.menu ? ` with a ${a.menu.label.toLowerCase() || 'limited menu'}: ${a.menu.only}.` : '.'} `) : '';
+      return own + baseHint(a);
+    }
+    function baseHint(a) {
       const why = a.holiday && a.holiday.label ? ` (${a.holiday.label})` : '';
       return a.soon ? L('Ese día todavía no abrimos (próximamente).', 'We are not open that day yet (coming soon).')
         : a.closed ? L(`Ese día estamos cerrados${why}.`, `We are closed that day${why}.`)
@@ -1289,7 +1356,14 @@
       if (date.value && a.holiday) date.setCustomValidity(L(`El ${fmtDate(date.value)} estamos cerrados${a.holiday.label ? ` (${a.holiday.label})` : ''}; elige otra fecha.`, `We're closed on ${fmtDate(date.value)}${a.holiday.label ? ` (${a.holiday.label})` : ''}; pick another date.`));
       else if (date.value && a.soon) date.setCustomValidity(L(`Los ${plural(dn)} todavía no abrimos (próximamente); elige otra fecha.`, `We're not open on ${plural(dn)} yet (coming soon); pick another date.`));
       else if (date.value && a.closed) date.setCustomValidity(L(`Los ${plural(dn)} estamos cerrados; elige otra fecha.`, `We're closed on ${plural(dn)}; pick another date.`));
+      else if (date.value && !adding && menuClash()) date.setCustomValidity(menuText(menuClash())); // a limited-menu day and a dish that is not on it
       else date.setCustomValidity('');
+      // The clash can be fixed by removing a dish (no change event on the date): drop the red message a failed send left under the date field.
+      if (date.hasAttribute('aria-invalid') && date.validity.valid) {
+        date.removeAttribute('aria-invalid'); date.removeAttribute('aria-describedby');
+        const derr = document.getElementById('err-' + date.name);
+        if (derr && derr.dataset.dyn) derr.remove();
+      }
       winHint.textContent = hintText(a);
     }
     win.addEventListener('change', () => {
@@ -1313,15 +1387,17 @@
     // /delivery/?fecha=YYYY-MM-DD (the home promo banner): start on that day when it can take orders; anything else is ignored.
     const want = new URLSearchParams(location.search).get('fecha') || '';
     if (/^\d{4}-\d{2}-\d{2}$/.test(want) && want >= date.min && want <= date.max && availability(want).open > 0) date.value = want;
-    date.addEventListener('change', () => { renderWindows(); refreshTotals(); }); // the weekly promotion follows the chosen date
+    date.addEventListener('change', () => { renderWindows(); refreshTotals(); drawMenuNotice(true); fitStation(); redrawPicker(); }); // the weekly promotion and the limited menu (config.specialDays) follow the chosen date
     winReady = true;
     // A phone can keep this page open for hours: re-check the calendar and the windows before sending and on coming back.
     function refreshDates(moveOn) {
       date.min = todayISO(0);
       date.max = todayISO(C.maxAdvanceDays);
-      if (moveOn && date.value && date.value < date.min) { date.value = firstOpenDay(); win.value = ''; }
+      const moved = !!(moveOn && date.value && date.value < date.min);
+      if (moved) { date.value = firstOpenDay(); win.value = ''; }
       renderWindows();
       refreshTotals();
+      if (moved) { drawMenuNotice(); fitStation(); redrawPicker(); } // the new date may be a limited-menu day: the picker and the cart notice follow it
     }
     // At submit a past date gets the normal error: never send a day the customer didn't choose.
     form.addEventListener('submit', () => refreshDates(false)); // registered before wireSubmit's handler, so it runs first
@@ -1394,6 +1470,7 @@
     if (remember) remember.addEventListener('change', () => { if (!remember.checked) { try { localStorage.removeItem(REMEMBER_KEY); } catch (e) { /* storage unavailable */ } } });
 
     restoreCart();
+    fitStation();
     renderPicker();
     renderCart();
     if (cartNotice && live) live.textContent = cartNotice; // after renderCart(): announce() rewrites the live region
@@ -1417,6 +1494,7 @@
       if (!sent.f) return;
       adding = true;
       form.classList.add('is-addon');
+      fitStation(); // the sent order's date may be a limited-menu day: open on a station that is sold
       renderPicker();
       cart.length = 0; saveCart(); renderCart();
       form.querySelector('[name=notas]').value = ''; // the notes of the sent order are already with the owner
@@ -1458,6 +1536,13 @@
           if (live) live.textContent = pickupText();
           // Bring the notice itself into view (centring the whole list would push it off screen on a longer order) and focus its button.
           const note = list.querySelector('[data-pickup-notice]');
+          if (fieldsOk && note) { note.scrollIntoView(scrollOpts()); (note.querySelector('button') || note).focus({ preventScroll: true }); }
+          return false;
+        }
+        if (menuClash()) { // a dish that is not on the limited menu of the order's date: the notice above the cart says what to do
+          drawMenuNotice();
+          if (live) live.textContent = menuText(menuClash());
+          const note = list.querySelector('[data-menu-notice]');
           if (fieldsOk && note) { note.scrollIntoView(scrollOpts()); (note.querySelector('button') || note).focus({ preventScroll: true }); }
           return false;
         }

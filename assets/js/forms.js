@@ -729,6 +729,9 @@
         l.xt = l.tops.filter((n) => has(l.xt, n));
         l.xp = !!l.xp && !!b.extraProtein;
       } else { delete l.tops; delete l.xt; delete l.xp; }
+      // A dish with `extras` (the breakfast scramble's extra bacon / jamón): only the extras it still sells, in menu order, once each.
+      if (Array.isArray(it.extras) && it.extras.length) l.ex = it.extras.map((x) => x.es).filter((n) => Array.isArray(l.ex) && l.ex.includes(n));
+      else delete l.ex;
     }
     // «Carne, Roja, Coca-Cola; sin guacamole, sin sour cream»: the chosen values of the options that apply, then «con todo» or what is
     // left out. forKitchen = Spanish (the email to the owner); otherwise the customer's language.
@@ -753,6 +756,10 @@
         if (xt.length) seg.push(xt.map((x) => 'extra ' + nm(x)).join(', ')); // «extra bacon, extra guacamole» (the same word in both languages)
         if (l.xp) seg.push(forKitchen ? 'proteína extra' : L('proteína extra', 'extra protein'));
         out += (out ? '; ' : '') + seg.join('; ');
+      }
+      if (Array.isArray(it.extras) && (l.ex || []).length) { // «Bacon; extra bacon, extra jamón» (menu order; the kitchen reads Spanish)
+        const nm = (x) => (forKitchen || TFC.lang() !== 'en' ? x.es : x.en).toLowerCase();
+        out += (out ? '; ' : '') + it.extras.filter((x) => l.ex.includes(x.es)).map(nm).join(', ');
       }
       return out;
     }
@@ -823,7 +830,7 @@
           }
           const opts = {};
           (it.options || []).forEach((o) => { const v = l.opts && l.opts[o.key]; if (o.choices.includes(v)) opts[o.key] = v; else { opts[o.key] = autoValue(o); if (v && !o.hidden) lostOption = true; } });
-          const line = { uid: Math.random().toString(36).slice(2), id: l.id, name: it.name, qty: Math.max(1, Math.min(99, parseInt(l.qty, 10) || 1)), opts, sin: l.sin, tops: l.tops, xt: l.xt, xp: l.xp, note: String(l.note || '').slice(0, 140) };
+          const line = { uid: Math.random().toString(36).slice(2), id: l.id, name: it.name, qty: Math.max(1, Math.min(99, parseInt(l.qty, 10) || 1)), opts, sin: l.sin, tops: l.tops, xt: l.xt, xp: l.xp, ex: l.ex, note: String(l.note || '').slice(0, 140) };
           normalizeLine(it, line);
           cart.push(line);
         });
@@ -852,7 +859,7 @@
       else {
         const opts = {};
         (it.options || []).forEach((o) => { opts[o.key] = autoValue(o); }); // customer must choose (no silent defaults), except hidden options
-        line = { uid: Math.random().toString(36).slice(2), id, name: it.name, qty: 1, opts, sin: [], tops: [], xt: [], xp: false, note: '' }; // sin = included items left out; tops / xt / xp = a `build` dish's toppings, extra portions, extra protein
+        line = { uid: Math.random().toString(36).slice(2), id, name: it.name, qty: 1, opts, sin: [], tops: [], xt: [], xp: false, ex: [], note: '' }; // sin = included items left out; tops / xt / xp = a `build` dish's toppings, extra portions, extra protein; ex = the `extras` ticked (breakfast)
         cart.push(line);
       }
       cartErr.hidden = true;
@@ -918,6 +925,7 @@
             </div>
           </fieldset>` : ''}
           ${it.build ? buildHtml(it, l, name) : ''}
+          ${Array.isArray(it.extras) && it.extras.length ? extrasHtml(it, l, name) : ''}
           <input name="cart-note" class="cart-note" type="text" maxlength="140" value="${esc(l.note)}" aria-label="${L('Nota', 'Note')}: ${name}"
             placeholder="${esc(it.notePh ? TFC.pick(it.notePh) : L('Nota (opcional): sin cebolla, extra salsa…', 'Note (optional): no onion, extra sauce…'))}">
         </div>`;
@@ -941,6 +949,7 @@
           syncLine(row, l); lineErrors(row); saveCart();
         }));
         row.querySelectorAll('[name=cart-top], [name=cart-xt], [name=cart-xp]').forEach((c) => c.addEventListener('change', () => { readBuild(row, l); refreshTotals(); }));
+        row.querySelectorAll('[name=cart-ex]').forEach((c) => c.addEventListener('change', () => { readExtras(row, l); refreshTotals(); }));
         syncLine(row, l);
         row.querySelector('.cart-note').addEventListener('input', (e) => { l.note = e.target.value; saveCart(); });
         // Enter inside a cart field must not submit the whole form.
@@ -1010,6 +1019,24 @@
       l.tops = it.build.toppings.map((x) => x.es).filter((n) => tops.has(n));
       l.xt = l.tops.filter((n) => xt.has(n));
       l.xp = !!(xp && xp.checked);
+    }
+
+    // The optional paid extras of a dish with `extras` (menu.js; the breakfast scramble): one checkbox each with its price, none required.
+    function extrasHtml(it, l, name) {
+      const en = TFC.lang() === 'en';
+      return `<fieldset class="cart-build" data-extras>
+            <legend>${L('Extras (opcional)', 'Extras (optional)')}<span class="sr-only">: ${name}</span></legend>
+            <div class="sin-list">${it.extras.map((x) => `
+              <label class="sin-item"><input type="checkbox" name="cart-ex" value="${esc(x.es)}"${(l.ex || []).includes(x.es) ? ' checked' : ''}> ${esc(en ? x.en : x.es)} +${TFC.money(x.price)}</label>`).join('')}
+            </div>
+          </fieldset>`;
+    }
+    // Reads the extras boxes back into the line (menu order).
+    function readExtras(row, l) {
+      const it = allItems[l.id];
+      if (!it || !Array.isArray(it.extras)) return;
+      const on = new Set([...row.querySelectorAll('[name=cart-ex]:checked')].map((i) => i.value));
+      l.ex = it.extras.map((x) => x.es).filter((n) => on.has(n));
     }
 
     // ----- prices -----

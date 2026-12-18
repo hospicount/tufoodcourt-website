@@ -14,6 +14,9 @@
 // line gets a checkbox per topping (any number, once each, all in the price), an «Extra» box for every topping chosen (+extraTopping each) and
 // a «Proteína extra» box (+extraProtein). Amounts are in dollars BEFORE IVU and shown exactly as written (no +% / .99 rule); TFC.addons (site.js)
 // adds them to the line and forms.js writes the choices into the order text.
+// `extras` = optional paid add-ons of a dish (owner, 2026-12-18: «extra bacon or extra jamón» on the breakfast): [{ es, en, price }]. Each cart
+// line gets a checkbox per extra (any number, none required) and each ticked one adds its `price` to the line. `price` is in dollars BEFORE IVU
+// and exact (no +% / .99 rule), like the `build` extras; TFC.addons (site.js) adds them and forms.js writes them into the order text («extra bacon»).
 // Listed under Desayuno and Postres. It is one shared object, so a price or «Disponible» change in the sheet applies to both.
 const TFC_FRUTAS = { id: 'de-frutas', name: 'Ensalada de frutas', price: 7, orderable: true };
 
@@ -63,7 +66,11 @@ window.TFC_MENU = [
         title: { es: 'Desayuno', en: 'Breakfast' },
         items: [
           { id: 'de-revoltillo', name: 'Revoltillo con bacon o jamón', price: 7, orderable: true,
-            options: [{ key: 'carne', label: { es: 'Con', en: 'With' }, choices: ['Bacon', 'Jamón'] }] },
+            desc: { es: 'Extra bacon o extra jamón: $1.00 cada uno', en: 'Extra bacon or extra ham: $1.00 each' },
+            options: [{ key: 'carne', label: { es: 'Con', en: 'With' }, choices: ['Bacon', 'Jamón'] }],
+            // Owner, 2026-12-18: «add a price on the extra protein of the breakfast… extra bacon or extra jam[ón]»; $1.00 each (before IVU, $1.07 with it).
+            // If you change the price, change the line above too.
+            extras: [{ es: 'Extra bacon', en: 'Extra bacon', price: 1 }, { es: 'Extra jamón', en: 'Extra ham', price: 1 }] },
           { id: 'de-tostada', name: 'Tostada de aguacate', desc: { es: 'Con revoltillo o salmón ahumado', en: 'With scrambled eggs or smoked salmon' }, orderable: true,
             options: [{ key: 'con', label: { es: 'Con', en: 'With' }, choices: ['Revoltillo', 'Salmón ahumado'] }],
             priceBy: 'con', prices: { 'Revoltillo': 9, 'Salmón ahumado': 11 } },

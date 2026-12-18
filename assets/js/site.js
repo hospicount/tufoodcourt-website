@@ -50,13 +50,22 @@
   // What a customer's extras add to ONE unit of a dish with `build` (menu.js; the baked potato): `extraTopping` for every topping in
   // `line.xt` (a second portion) and `extraProtein` when `line.xp`. Exact amounts (before IVU), 0 for any other dish. Only toppings the
   // customer also chose count (forms.js keeps xt inside tops, this guards the price anyway).
+  // A dish with `extras` (menu.js; the breakfast scramble's extra bacon / extra jamón) adds the `price` of every extra in `line.ex` that the dish sells.
   TFC.addons = (it, line) => {
-    const b = it && it.build;
-    if (!b || !line) return 0;
-    const chosen = new Set(Array.isArray(line.tops) ? line.tops : []);
-    const names = new Set(b.toppings.map((x) => x.es));
-    const extras = new Set((Array.isArray(line.xt) ? line.xt : []).filter((n) => chosen.has(n) && names.has(n)));
-    return Math.round(((b.extraTopping || 0) * extras.size + (line.xp ? (b.extraProtein || 0) : 0)) * 100) / 100;
+    if (!it || !line) return 0;
+    let total = 0;
+    const b = it.build;
+    if (b) {
+      const chosen = new Set(Array.isArray(line.tops) ? line.tops : []);
+      const names = new Set(b.toppings.map((x) => x.es));
+      const extras = new Set((Array.isArray(line.xt) ? line.xt : []).filter((n) => chosen.has(n) && names.has(n)));
+      total += (b.extraTopping || 0) * extras.size + (line.xp ? (b.extraProtein || 0) : 0);
+    }
+    if (Array.isArray(it.extras)) {
+      const picked = new Set(Array.isArray(line.ex) ? line.ex : []);
+      it.extras.forEach((x) => { if (picked.has(x.es)) total += x.price || 0; });
+    }
+    return Math.round(total * 100) / 100;
   };
 
   // ---------- weekly promotion (config.weeklyPromo) ----------

@@ -40,6 +40,7 @@ const TFC_BEBIDAS = [
   { id: 'bb-malta', name: 'Malta India Light', price: 1.5 },
   { id: 'bb-welchs-fresa-kiwi', name: "Welch's Strawberry Kiwi", price: 1.5 },
   { id: 'bb-welchs-manzana', name: "Welch's Apple Juice", price: 1.5 },
+  { id: 'bb-welchs-cranberry', name: "Welch's Cranberry", price: 1.5 },   // owner, 2026-12-18: the «Welch's Uva» in Clover «is actually Cranberry»; add it here too
 ].map((b) => ({ ...b, exact: true, orderable: true }));
 
 // The drink that comes with a dish (owner, 2026-11-24: the criollo plate, the 10" pizza and the tacos «include a drink of preference»).

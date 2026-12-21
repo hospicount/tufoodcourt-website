@@ -45,7 +45,7 @@ const TFC_BEBIDAS = [
 
 // The drink that comes with a dish (owner, 2026-11-24: the criollo plate, the 10" pizza dish and the tacos «include a drink of preference»).
 // A required select with the names of the drinks still available (`choicesFrom: 'bebidas'`, rebuilt by prices.js from the «Precios» tab).
-// No «Sin bebida» choice (owner, 2026-11-24: the drink is always chosen). `when` = only for some choices of another option (no dish uses it now: the 10" pizza dish always has the drink).
+// No «Sin bebida» choice (owner, 2026-11-24: the drink is always chosen). `when` = only for some choices of another option (the wings: only the 12-piece size has the drink select; the 10" pizza dish always has it).
 const bebidaIncluida = (when) => ({ key: 'bebida', label: { es: 'Bebida', en: 'Drink' }, choices: TFC_BEBIDAS.map((b) => b.name), choicesFrom: 'bebidas', ...(when ? { when } : {}) });
 
 // «Con todo» / «Quitar algo» (owner, 2026-11-24: «customers get to select if they want with everything or if they want without

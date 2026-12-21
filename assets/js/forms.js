@@ -1167,7 +1167,7 @@
       if (say && live) live.textContent = pickupText();
     }
 
-    // ----- limited-menu days (config.specialDays[date].menu: Dec 21–23 and 28–30 sell only pizza and Mexican food) -----
+    // ----- limited-menu days (config.specialDays[date].menu: Dec 21–23 and 28–30 sell only pizza, wings and Mexican food) -----
     // The cart lines whose station is not sold on the order's date (an addition keeps the date of the order it adds to): { iso, ml, names } or null.
     // Same idea as the pickup-only dishes above: a notice above the cart, the date field's own message, and check() holds the send.
     function menuClash() {
@@ -1308,7 +1308,7 @@
     // The chosen window disappeared only because of the station hours (not because it passed).
     const goneByLimit = (a, label) => !!a.lim && a.slots.some((x) => x.label === label && x.out && !x.past);
     let winDay = '';
-    // A day with its own hours or a limited menu (config.specialDays) says so first: «Ese día abrimos 9:00 AM – 1:30 PM con menú limitado: solo pizza y mexicano.»
+    // A day with its own hours or a limited menu (config.specialDays) says so first: «Ese día abrimos 9:00 AM – 1:30 PM con menú limitado: solo pizza, alitas y mexicano.»
     function hintText(a) {
       const own = !a.closed && a.special && a.hours
         ? L(`Ese día abrimos ${T.fmtRange(a.hours[0], a.hours[1])}${a.menu ? ` con ${a.menu.label.toLowerCase() || 'menú limitado'}: ${a.menu.only}.` : '.'} `,

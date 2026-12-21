@@ -228,6 +228,38 @@ window.TFC_MENU = [
     ],
   },
   {
+    // Owner, 2026-12-21: «I'm going out with the wings. 6 for 7.99 with water, 10 for 9.99 with water, and 12 for 12.99 with any drink»; sauce
+    // (owner's pick): BBQ or plain; on sale from Tue 2026-12-22, every open day (the limited-menu days too: config.js). ONE dish whose size is the
+    // price option «Piezas». The CHOICE TEXT says what comes with the size, so the kitchen line reads «Alitas (6 piezas con agua, BBQ)»; the drink
+    // select shows only for the 12 (`when`), the 6 and the 10 get water without a select. The prices are the FINAL ones (`exact: true`: shown as
+    // typed, no +3.8% / .99 rule, like the drinks and the slice), so a «Precios» row, if one is ever added, holds the shown price: Código
+    // al-alitas, Opción = the choice text. The three choice texts are, all at once, the keys of `prices`, the `when.is` of the drink, the sheet
+    // «Opción» and the English names in i18n.js TFC_EN_VALUES: change them everywhere or nowhere. No sheet row is needed (no row = on sale).
+    id: 'alitas',
+    station: { es: 'Alitas', en: 'Wings' },
+    tagline: { es: 'Alitas de pollo horneadas: 6, 10 o 12 piezas', en: 'Baked chicken wings: 6, 10 or 12 pieces' },
+    color: 'red',
+    sections: [
+      {
+        title: { es: 'Alitas horneadas', en: 'Baked wings' },
+        note: { es: 'Con salsa BBQ o sin salsa. 6 y 10 piezas incluyen agua embotellada; 12 piezas, la bebida que quieras.', en: 'With BBQ sauce or plain. 6 and 10 pieces come with a bottled water; 12 pieces, with any drink you like.' },
+        pickNote: { es: '6 y 10 piezas incluyen agua; 12 piezas, la bebida que quieras.', en: '6 and 10 pieces include water; 12 pieces, any drink you like.' },
+        items: [
+          { id: 'al-alitas', name: 'Alitas', orderable: true, exact: true,
+            pickFrom: true, // order picker: «desde $7.99» on the right and the three sizes under the description (forms.js; three long prices ran under the «+» on a phone)
+            desc: { es: 'Alitas de pollo horneadas, con salsa BBQ o sin salsa. 6 y 10 piezas con agua embotellada; 12 piezas con la bebida que quieras.',
+              en: 'Baked chicken wings, with BBQ sauce or plain. 6 and 10 pieces with a bottled water; 12 pieces with the drink you like.' },
+            options: [
+              { key: 'piezas', label: { es: 'Piezas', en: 'Pieces' }, choices: ['6 piezas con agua', '10 piezas con agua', '12 piezas con bebida'] },
+              { key: 'salsa', label: { es: 'Salsa', en: 'Sauce' }, choices: ['BBQ', 'Natural (sin salsa)'] },
+              bebidaIncluida({ key: 'piezas', is: '12 piezas con bebida' }),
+            ],
+            priceBy: 'piezas', prices: { '6 piezas con agua': 7.99, '10 piezas con agua': 9.99, '12 piezas con bebida': 12.99 } },
+        ],
+      },
+    ],
+  },
+  {
     // Owner, 2026-12-21: «Carnita is now available again» → Carnitas is back in tacos, burrito, quesadilla, nachos and Papas asadas (it was
     // out 2026-12-17 → 2026-12-21, commit 10fc09a). To take it out again: README, «Carnitas».
     id: 'mexicano',

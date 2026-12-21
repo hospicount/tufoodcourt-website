@@ -792,8 +792,8 @@
       const off = offDay(s.id);
       const sh = TFC.time.stationHours(s.id, day); // «Horario de las pizzas: 10:30 AM – 3:00 PM» (config.stationHours; its own hours on a special day)
       const pickable = (sec) => sec.items.filter((i) => i.orderable && i.available !== false && !TFC.notYet(i));
-      // The two pizza-size dishes (menu.js `flavorsFrom`) show «desde $9.99» on the right and the price of each flavor under the description (five prices would stack on a phone).
-      const pickPrice = (it) => { const m = it.flavorsFrom ? TFC.priceFrom(it) : null; return m != null ? esc(`${L('desde', 'from')} ${TFC.money(m)}`) : TFC.priceHtml(it) || esc(L('precio en mostrador', 'counter price')); };
+      // The two pizza-size dishes (menu.js `flavorsFrom`) and the wings (`pickFrom: true`) show «desde $9.99» on the right and the price of each flavor / size under the description (several long prices would stack on a phone and run under the «+»).
+      const pickPrice = (it) => { const m = it.flavorsFrom || it.pickFrom ? TFC.priceFrom(it) : null; return m != null ? esc(`${L('desde', 'from')} ${TFC.money(m)}`) : TFC.priceHtml(it) || esc(L('precio en mostrador', 'counter price')); };
       // `pickNote` of a section (menu.js; e.g. «La pizza de 10" incluye una bebida a tu elección»), while that section has dishes to order.
       const notes = soon ? [] : s.sections.filter((sec) => sec.pickNote && pickable(sec).some((i) => !TFC.isSoon(i.id))).map((sec) => TFC.pick(sec.pickNote));
       const list = soon || off ? '' : s.sections.map((sec) => pickable(sec).map((it) => TFC.isSoon(it.id) ? `
@@ -802,7 +802,7 @@
             <span class="pick-right">${TFC.soonTag()}</span>
           </div>` : `
           <button type="button" class="pick-item" data-add="${it.id}">
-            <span class="sr-only">${L('Añadir', 'Add')}: </span><span class="pick-main"><span class="mi-name">${esc(tr(it.name))}${TFC.promoTag(it)}${TFC.dropTag(it)}${TFC.newTag(it)}</span>${it.desc ? `<span class="mi-desc">${esc(TFC.pick(it.desc))}</span>` : ''}${it.flavorsFrom && TFC.priceLabel(it) ? `<span class="mi-desc">${esc(TFC.priceLabel(it))}</span>` : ''}</span>
+            <span class="sr-only">${L('Añadir', 'Add')}: </span><span class="pick-main"><span class="mi-name">${esc(tr(it.name))}${TFC.promoTag(it)}${TFC.dropTag(it)}${TFC.newTag(it)}</span>${it.desc ? `<span class="mi-desc">${esc(TFC.pick(it.desc))}</span>` : ''}${(it.flavorsFrom || it.pickFrom) && TFC.priceLabel(it) ? `<span class="mi-desc">${esc(TFC.priceLabel(it))}</span>` : ''}</span>
             <span class="pick-right"><span class="mi-price">${pickPrice(it)}</span><span class="pick-plus" aria-hidden="true">+</span></span>
           </button>`).join('')).join('');
       picker.innerHTML = `

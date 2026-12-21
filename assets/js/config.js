@@ -83,7 +83,7 @@ window.TFC_CONFIG = {
   // closedDates above wins (that day is closed). Each entry may have:
   //   hours        ['HH:MM', 'HH:MM']  open, close that day instead of the weekly hours (it can open a day the week leaves closed). The order
   //                time windows, the last call and the hours lines follow by themselves.
-  //   menu         station ids from menu.js that are sold that day (criollo, desayuno, pizza, mexicano, ensaladas, postres, bebidas). Anything
+  //   menu         station ids from menu.js that are sold that day (criollo, desayuno, pizza, alitas, mexicano, ensaladas, postres, bebidas). Anything
   //                else cannot be ordered for that date (the picker says so; a cart that already has it must drop it or change the date),
   //                and «Hoy en la línea criolla» shows nothing when 'criollo' is not in the list. Leave it out for the usual full menu.
   //   only         { es, en } the limited menu in a sentence («solo pizza y mexicano»); label { es, en } its name («Menú limitado»).
@@ -95,10 +95,10 @@ window.TFC_CONFIG = {
   specialDays: (() => {
     const limited = {
       hours: ['09:00', '13:30'],
-      menu: ['pizza', 'mexicano', 'bebidas'],
-      stationHours: { pizza: { from: '09:00' } }, // owner, 2026-12-18: «pizza from 9am too» (the usual 10:30 AM start does not apply on these days; it ends when the day does, 1:30 PM)
+      menu: ['pizza', 'alitas', 'mexicano', 'bebidas'], // 'alitas': owner, 2026-12-21, wings from 2026-12-22 on every open day, these ones too (answer: «Tomorrow, all open days»)
+      stationHours: { pizza: { from: '09:00' }, alitas: { from: '09:00' } }, // owner, 2026-12-18: «pizza from 9am too» (the usual 10:30 AM start does not apply on these days; it ends when the day does, 1:30 PM); the wings follow the pizza (owner, 2026-12-21)
       label: { es: 'Menú limitado', en: 'Limited menu' },
-      only: { es: 'solo pizza y mexicano', en: 'pizza and Mexican food only' },
+      only: { es: 'solo pizza, alitas y mexicano', en: 'pizza, wings and Mexican food only' },
     };
     const days = {};
     ['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-28', '2026-12-29', '2026-12-30'].forEach((d) => { days[d] = limited; });
@@ -112,6 +112,8 @@ window.TFC_CONFIG = {
   // Remove an entry to lift the limit.
   stationHours: {
     pizza: { from: '10:30', until: '15:00', label: { es: 'las pizzas', en: 'pizzas' } },
+    // Owner, 2026-12-21: wings on sale from 2026-12-22; same hours as the pizza (my default in the price analysis; the owner chose «Tomorrow, all open days»).
+    alitas: { from: '10:30', until: '15:00', label: { es: 'las alitas', en: 'wings' } },
   },
   locationName: 'Metro Medical Center',
   locationArea: { es: 'Food Court · Bayamón, Puerto Rico', en: 'Food Court · Bayamón, Puerto Rico' },

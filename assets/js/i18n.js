@@ -9,6 +9,8 @@ window.TFC_EN_VALUES = {
   'Carne': 'Beef', 'Cerdo': 'Pork', 'Pollo': 'Chicken', 'Revoltillo': 'Scrambled eggs', 'Sin pollo': 'No chicken', 'Con pollo': 'With chicken', 'Huevos fritos': 'Fried eggs', 'Salmón ahumado': 'Smoked salmon',
   'Revueltos': 'Scrambled', 'Fritos': 'Fried', 'A término medio': 'Over medium', 'Bien cocidos': 'Well done', 'Jamón': 'Ham',
   'Agua': 'Water',
+  // Wings (menu.js, station «alitas»): the sizes are choices of the «Piezas» option; keep these in step with menu.js.
+  'Alitas': 'Wings', '6 piezas con agua': '6 pieces with water', '10 piezas con agua': '10 pieces with water', '12 piezas con bebida': '12 pieces with a drink', 'Natural (sin salsa)': 'Plain (no sauce)',
   'Tarjeta de crédito': 'Credit card', 'Tarjeta al entregar': 'Card on delivery', 'Efectivo': 'Cash',
   'Delivery a mi área (empleados MMC)': 'Delivery to my unit (MMC employees)', 'Recogido en el mostrador': 'Pickup at the counter',
   'Llamada': 'Phone call', 'Texto (SMS)': 'Text (SMS)', 'Teléfono': 'Phone call',

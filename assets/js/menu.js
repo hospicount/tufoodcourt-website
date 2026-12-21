@@ -33,8 +33,7 @@ const TFC_BEBIDAS = [
   { id: 'bb-diet-coke', name: 'Diet Coke', price: 1.5 },          // these three: owner, 2026-12-16 («I have available drinks: Coco Rico, Diet Coke, Fanta China»)
   { id: 'bb-fanta-china', name: 'Fanta China', price: 1.5 },
   { id: 'bb-coco-rico', name: 'Coco Rico', price: 1.5 },
-  // Out of stock (owner, 2026-12-17: «Cola Champagne we're out of it»). To bring it back: uncomment the line and bump the ?v.
-  // { id: 'bb-kola', name: 'Kola Champagne', price: 1.5 },
+  { id: 'bb-kola', name: 'Kola Champagne', price: 1.5 },    // out 2026-12-17 («Cola Champagne we're out of it»); back 2026-12-21 (owner: «I already have available that cola champagne, so make it available again»)
   { id: 'bb-agua-botella', name: 'Agua', price: 0.93 },  // owner, 2026-12-17: $1.00 after the 7% IVU
   { id: 'bb-malta-india', name: 'Malta India', price: 0.75 },    // owner, 2026-12-17: «I'm bringing Malta India and also Malta India Light»; owner, 2026-12-18: «update the Malta India and Malta Light for 75 cents» (smaller package)
   { id: 'bb-malta', name: 'Malta India Light', price: 0.75 },     // same, 2026-12-18: $0.75

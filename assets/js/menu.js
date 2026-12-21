@@ -240,13 +240,15 @@ window.TFC_MENU = [
         items: [
           // Owner, 2026-11-24: «3 tacos per order. Includes a side of nachos with melted cheese, drink of choice, guacamole, sour cream,
           // and pico de gallo». The price is the «Precios» row (tc-tacos). Owner, 2026-11-30: Carnitas replaces Cerdo, and the order
-          // of 3 is $10.99 (base 10; the $8.99 price is gone).
+          // of 3 is $10.99 (base 10; the $8.99 price is gone). Owner, 2026-12-21: «I need to add the soft tacos also as an option for the
+          // tacos» → «Tipo de taco»: Crujiente (hard shell, what was served) / Suave; same $10.99, same extras (owner's answers).
           withIncludes({ id: 'tc-tacos', name: 'Tacos',
-            desc: { es: '3 tacos por orden (carne, carnitas o pollo; salsa roja o verde). Incluye nachos con queso derretido, guacamole, sour cream, pico de gallo y bebida a tu elección.',
-              en: '3 tacos per order (beef, carnitas or chicken; red or green salsa). Includes nachos with melted cheese, guacamole, sour cream, pico de gallo and a drink of your choice.' },
+            desc: { es: '3 tacos por orden (carne, carnitas o pollo; crujientes o suaves; salsa roja o verde). Incluye nachos con queso derretido, guacamole, sour cream, pico de gallo y bebida a tu elección.',
+              en: '3 tacos per order (beef, carnitas or chicken; crunchy or soft; red or green salsa). Includes nachos with melted cheese, guacamole, sour cream, pico de gallo and a drink of your choice.' },
             price: 10, orderable: true,
             options: [
               { key: 'proteina', label: { es: 'Proteína', en: 'Protein' }, choices: ['Carne', 'Carnitas', 'Pollo'] },
+              { key: 'tipo', label: { es: 'Tipo de taco', en: 'Taco type' }, choices: ['Crujiente', 'Suave'] },
               { key: 'salsa', label: { es: 'Salsa', en: 'Salsa' }, choices: ['Roja', 'Verde'] },
               bebidaIncluida(),
             ] }, [

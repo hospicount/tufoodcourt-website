@@ -299,3 +299,10 @@ Las filas «Cerdo» de nachos y papa en «Precios» (= Carnitas, `OPT_ALIAS`) ma
 la pestaña «Precios» solo puede apagar una proteína en los platos con precio por proteína (nachos y papa), no en tacos, burrito ni quesadilla; para
 apagarla en todos hay que quitar «Carnitas» de esas cinco definiciones en `menu.js` y de `st.mex` (index.html e i18n.js), como hizo `10fc09a`, y subir el `?v=`.
 En Clover: poner «In stock» en la opción Carnitas / Carnita de tres grupos: «Proteína - Mexicano», «Tacos - Proteina y salsa» y «Opción - Nachos».
+
+## Tacos: crujientes o suaves (desde el 2026-12-21)
+
+Dueño, 2026-12-21: «I need to add the soft tacos also as an option for the tacos». La orden de 3 tacos (`tc-tacos`, `menu.js`) tiene ahora la opción
+**«Tipo de taco»: Crujiente / Suave** (obligatoria, entre Proteína y Salsa). El dueño aclaró que los tacos de hoy son de concha dura (crujiente), que los
+suaves cuestan lo mismo ($10.99, una sola fila `tc-tacos` en «Precios») y que traen los mismos extras. Traducciones en `TFC_EN_VALUES` (`i18n.js`).
+En Clover: grupo de modificadores «Tacos - Proteina y salsa» (o uno nuevo «Tacos - Tipo», obligatorio) con «Crujiente» y «Suave» a $0.00.

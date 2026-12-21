@@ -4,7 +4,7 @@
 // The Spanish value is what gets sent to the kitchen; this only changes what the EN user sees.
 window.TFC_EN_VALUES = {
   'Personal': 'Personal', 'Grande': 'Large', 'Regular': 'Regular',
-  'Roja': 'Red', 'Verde': 'Green', 'Blanca': 'White',
+  'Roja': 'Red', 'Verde': 'Green', 'Blanca': 'White', 'Crujiente': 'Crunchy', 'Suave': 'Soft',
   'Gratinado con salsa': 'Gratinéed with sauce', 'Gratinado sin salsa': 'Gratinéed, no sauce', 'Sin gratinar': 'Not gratinéed',
   'Carne': 'Beef', 'Cerdo': 'Pork', 'Pollo': 'Chicken', 'Revoltillo': 'Scrambled eggs', 'Sin pollo': 'No chicken', 'Con pollo': 'With chicken', 'Huevos fritos': 'Fried eggs', 'Salmón ahumado': 'Smoked salmon',
   'Revueltos': 'Scrambled', 'Fritos': 'Fried', 'A término medio': 'Over medium', 'Bien cocidos': 'Well done', 'Jamón': 'Ham',

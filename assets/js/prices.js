@@ -138,7 +138,7 @@
       const src = MENU.find((x) => x.id === o.choicesFrom);
       if (!src) { warn(`la opción «${o.key}» de «${nameOf(it)}» apunta a la estación «${o.choicesFrom}», que no existe en menu.js`); return; }
       const names = [];
-      (src.sections || []).forEach((ss) => (ss.items || []).forEach((d) => { if (d && d.available !== false) names.push(nameOf(d)); }));
+      (src.sections || []).forEach((ss) => (ss.items || []).forEach((d) => { if (d && d.available !== false && !d.notIncluded) names.push(nameOf(d)); }));
       if (names.length) o.choices = names;
       else warn(`todas las opciones de «${o.key}» están en No; se deja la lista completa para no bloquear «${nameOf(it)}»`);
     }))));

@@ -8,7 +8,7 @@ window.TFC_EN_VALUES = {
   'Gratinado con salsa': 'Gratinéed with sauce', 'Gratinado sin salsa': 'Gratinéed, no sauce', 'Sin gratinar': 'Not gratinéed',
   'Carne': 'Beef', 'Cerdo': 'Pork', 'Pollo': 'Chicken', 'Revoltillo': 'Scrambled eggs', 'Sin pollo': 'No chicken', 'Con pollo': 'With chicken', 'Huevos fritos': 'Fried eggs', 'Salmón ahumado': 'Smoked salmon',
   'Revueltos': 'Scrambled', 'Fritos': 'Fried', 'A término medio': 'Over medium', 'Bien cocidos': 'Well done', 'Jamón': 'Ham',
-  'Agua': 'Water',
+  'Agua': 'Water', 'Café': 'Coffee',
   // Wings (menu.js, station «alitas»): the sizes are choices of the «Piezas» option; keep these in step with menu.js.
   'Alitas': 'Wings', '6 piezas con agua': '6 pieces with water', '10 piezas con agua': '10 pieces with water', '12 piezas con bebida': '12 pieces with a drink', 'Natural (sin salsa)': 'Plain (no sauce)',
   'Tarjeta de crédito': 'Credit card', 'Tarjeta al entregar': 'Card on delivery', 'Efectivo': 'Cash',
@@ -103,7 +103,7 @@ window.TFC_EN = {
   'menu.eyebrow': 'Our menu',
   'menu.title': 'Made here, every day',
   'menu.lead': 'The criollo line changes daily. Prices before IVU (sales tax).',
-  'menu.foot': 'Drinks: canned sodas, bottled juices and water. Menu subject to change.',
+  'menu.foot': 'Drinks: coffee, canned sodas, bottled juices and water. Menu subject to change.',
   'dl.eyebrow': 'In-house delivery',
   'dl.title': 'We bring it to your unit',
   'dl.lead': 'Our delivery is <strong>exclusively for Metro Medical Center employees</strong>. Order from your phone and we bring your food to your department, floor or station.',

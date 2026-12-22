@@ -28,6 +28,9 @@ const TFC_FRUTAS = { id: 'de-frutas', name: 'Ensalada de frutas', price: 7, orde
 // «Precio base» of a drink is therefore its final price. The water has its own new id (not the old `bb-agua`) on purpose: the sheet
 // still has an old `bb-agua` row set to 0 (= counter price) that would otherwise override this price.
 const TFC_BEBIDAS = [
+  // Coffee (owner, 2026-12-22: «today I'm starting with the coffee. It will be for $1.50»). Sold on its own; `notIncluded` keeps it
+  // out of the «Bebida» select of the dishes that come with a drink (the owner did not ask for that: delete the flag to add it there).
+  { id: 'bb-cafe', name: 'Café', price: 1.5, notIncluded: true },
   { id: 'bb-coca', name: 'Coca-Cola', price: 1.5 },
   { id: 'bb-coca-zero', name: 'Coca-Cola Zero', price: 1.5 },
   { id: 'bb-diet-coke', name: 'Diet Coke', price: 1.5 },          // these three: owner, 2026-12-16 («I have available drinks: Coco Rico, Diet Coke, Fanta China»)
@@ -48,7 +51,7 @@ const TFC_BEBIDAS = [
 // The drink that comes with a dish (owner, 2026-11-24: the criollo plate, the 10" pizza dish and the tacos «include a drink of preference»).
 // A required select with the names of the drinks still available (`choicesFrom: 'bebidas'`, rebuilt by prices.js from the «Precios» tab).
 // No «Sin bebida» choice (owner, 2026-11-24: the drink is always chosen). `when` = only for some choices of another option (the wings: only the 12-piece size has the drink select; the 10" pizza dish always has it).
-const bebidaIncluida = (when) => ({ key: 'bebida', label: { es: 'Bebida', en: 'Drink' }, choices: TFC_BEBIDAS.map((b) => b.name), choicesFrom: 'bebidas', ...(when ? { when } : {}) });
+const bebidaIncluida = (when) => ({ key: 'bebida', label: { es: 'Bebida', en: 'Drink' }, choices: TFC_BEBIDAS.filter((b) => !b.notIncluded).map((b) => b.name), choicesFrom: 'bebidas', ...(when ? { when } : {}) });
 
 // «Con todo» / «Quitar algo» (owner, 2026-11-24: «customers get to select if they want with everything or if they want without
 // something»; they chose a required «Con todo / Quitar algo» select over pre-checked boxes). forms.js reads `sin: true`: the FIRST
@@ -433,7 +436,7 @@ window.TFC_MENU = [
   {
     id: 'bebidas',
     station: { es: 'Bebidas', en: 'Drinks' },
-    tagline: { es: 'Refrescos, jugos y agua', en: 'Sodas, juices and water' },
+    tagline: { es: 'Café, refrescos, jugos y agua', en: 'Coffee, sodas, juices and water' },
     color: 'cream',
     sections: [
       {

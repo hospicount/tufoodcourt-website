@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://docs.google.com" crossorigin>
   <link rel="preload" href="/assets/fonts/nunito-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/alfa-slab-one-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/css/site.css?v=20261223a">
+  <link rel="stylesheet" href="/assets/css/site.css?v=20261223b">
 </head>
 <body data-page="delivery" data-title-en="Orders: delivery & pickup · Tu Food Court">
   <a class="skip" href="#main" data-i18n="skip">Saltar al contenido</a>
@@ -30,9 +30,11 @@
   <main id="main">
     <section class="page-hero">
       <div class="wrap">
-        <span class="eyebrow" data-i18n="d.eyebrow">Delivery y recogido · Metro Medical Center</span>
+        <span class="eyebrow" data-if-delivery data-i18n="d.eyebrow">Delivery y recogido · Metro Medical Center</span>
+        <span class="eyebrow" data-if-pickup hidden data-i18n="po.eyebrow">Recogido en el mostrador · Metro Medical Center</span>
         <h1 data-i18n="d.title">Pide ahora o programa tu pedido</h1>
-        <p data-i18n="d.lead">Delivery a tu área si trabajas en MMC, o recogido en nuestro mostrador. Escoge tus platos y la hora, y al enviarlo recibes tu número de confirmación.</p>
+        <p data-if-delivery data-i18n="d.lead">Delivery a tu área si trabajas en MMC, o recogido en nuestro mostrador. Escoge tus platos y la hora, y al enviarlo recibes tu número de confirmación.</p>
+        <p data-if-pickup hidden data-i18n="po.lead">Escoge tus platos y la hora, recoge en nuestro mostrador, y al enviarlo recibes tu número de confirmación.</p>
       </div>
     </section>
 
@@ -40,7 +42,14 @@
       <div class="wrap">
         <div class="form-card">
           <div class="notice" data-schedule-notice role="status" hidden></div><!-- special hours / limited menu / closures in the next 3 weeks (site.js, config.specialDays + closedDates) -->
-          <div class="notice" role="note">
+          <div class="notice" role="note" data-if-pickup hidden>
+            <span class="notice-icon" aria-hidden="true">🥡</span>
+            <div>
+              <strong data-i18n="po.noteT">En estas semanas de fiestas no hay delivery: solo recogido en el mostrador.</strong>
+              <span data-i18n="po.note">El delivery regresa el <span data-delivery-back>lunes 11 de enero</span>.</span>
+            </div>
+          </div>
+          <div class="notice" role="note" data-if-delivery>
             <span class="notice-icon" aria-hidden="true">🏥</span>
             <div>
               <strong data-i18n="d.noteT">El delivery es exclusivo para empleados de Metro Medical Center.</strong>
@@ -201,12 +210,12 @@
 
   <footer class="site-footer" data-site-footer></footer>
 
-  <script src="/assets/js/config.js?v=20261223a"></script>
-  <script src="/assets/js/menu.js?v=20261223a"></script>
-  <script src="/assets/js/prices.js?v=20261223a"></script>
-  <script src="/assets/js/i18n.js?v=20261223a"></script>
-  <script src="/assets/js/site.js?v=20261223a"></script>
-  <script src="/assets/js/forms.js?v=20261223a"></script>
-  <script src="/assets/js/criollo.js?v=20261223a"></script>
+  <script src="/assets/js/config.js?v=20261223b"></script>
+  <script src="/assets/js/menu.js?v=20261223b"></script>
+  <script src="/assets/js/prices.js?v=20261223b"></script>
+  <script src="/assets/js/i18n.js?v=20261223b"></script>
+  <script src="/assets/js/site.js?v=20261223b"></script>
+  <script src="/assets/js/forms.js?v=20261223b"></script>
+  <script src="/assets/js/criollo.js?v=20261223b"></script>
 </body>
 </html>

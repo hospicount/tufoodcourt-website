@@ -1122,7 +1122,9 @@
       form.querySelectorAll('[data-employee-only]').forEach((el) => { el.hidden = !needsEmployee(); });
       form.querySelector('[data-legend-when]').textContent = pickup ? L('Recogido', 'Pickup') : L('Entrega', 'Delivery');
       form.querySelector('[data-label-window]').textContent = pickup ? L('Hora para recoger', 'Pickup time') : L('Hora de entrega preferida', 'Preferred delivery time');
-      form.querySelector('[data-mode-hint]').textContent = C.pickupEmployeesOnly
+      form.querySelector('[data-mode-hint]').textContent = TFC.noDelivery(orderISO())
+        ? L('Para esta fecha solo hay recogido en el mostrador.', 'For this date it is pickup at the counter only.')
+        : C.pickupEmployeesOnly
         ? L('Ambas opciones son exclusivas para empleados de Metro Medical Center.', 'Both options are exclusively for Metro Medical Center employees.')
         : L('El delivery es exclusivo para empleados de Metro Medical Center. El recogido en el mostrador está abierto a todo el mundo.', 'Delivery is exclusively for Metro Medical Center employees. Pickup at the counter is open to everyone.');
     }
@@ -1206,19 +1208,22 @@
       if (say && live) live.textContent = menuText(c);
     }
 
-    // Owner switch (config.deliveryPaused): the Delivery option stays visible but can't be chosen, and a notice says why;
-    // pickup keeps working. An addition to a delivery order already sent keeps its frozen details (it never reads this radio).
+    // No delivery for the order's date (TFC.noDelivery: the holiday weeks of config.noDelivery, or the owner's switch config.deliveryPaused):
+    // the Delivery option stays visible but can't be chosen; pickup keeps working. The switch also shows a notice (the holiday weeks have
+    // theirs in the page). An addition to a delivery order already sent keeps its frozen details.
     const pauseBanner = document.createElement('div');
-    function pauseDelivery() {
+    function syncDelivery() {
       const [dIn, pIn] = modeBox.querySelectorAll('input');
       if (!dIn || !pIn) return;
-      dIn.disabled = true; dIn.required = false; pIn.required = true;
-      if (dIn.checked && !adding) { dIn.checked = false; pIn.checked = true; }
+      const off = TFC.noDelivery(orderISO());
+      dIn.disabled = off; dIn.required = !off; pIn.required = off;
+      if (off && dIn.checked && !adding) { dIn.checked = false; pIn.checked = true; }
+      if (!C.deliveryPaused) return;
       const tel = C.phone ? ` ${L('Llámanos al', 'Call us at')} <a href="tel:${esc(C.phone.replace(/[^+\d]/g, ''))}">${esc(C.phone)}</a>.` : '';
       pauseBanner.className = 'notice';
       pauseBanner.setAttribute('role', 'status');
       pauseBanner.dataset.deliveryPaused = '';
-      pauseBanner.innerHTML = `<span class="notice-icon" aria-hidden="true">⏸️</span><div><strong>${L('En estas semanas de fiestas no hay delivery.', 'No delivery during these holiday weeks.')}</strong> <span>${L('Puedes pedir para recoger en el mostrador.', 'You can order for pickup at the counter.')}${tel}</span></div>`;
+      pauseBanner.innerHTML = `<span class="notice-icon" aria-hidden="true">⏸️</span><div><strong>${L('El delivery está en pausa por ahora.', 'Delivery is paused for now.')}</strong> <span>${L('Tenemos mucha demanda en la cocina. Puedes pedir para recoger en el mostrador.', 'The kitchen is very busy. You can still order for pickup at the counter.')}${tel}</span></div>`;
       if (!pauseBanner.isConnected) form.insertAdjacentElement('beforebegin', pauseBanner);
     }
 
@@ -1387,7 +1392,7 @@
     // /delivery/?fecha=YYYY-MM-DD (the home promo banner): start on that day when it can take orders; anything else is ignored.
     const want = new URLSearchParams(location.search).get('fecha') || '';
     if (/^\d{4}-\d{2}-\d{2}$/.test(want) && want >= date.min && want <= date.max && availability(want).open > 0) date.value = want;
-    date.addEventListener('change', () => { renderWindows(); refreshTotals(); drawMenuNotice(true); fitStation(); redrawPicker(); }); // the weekly promotion and the limited menu (config.specialDays) follow the chosen date
+    date.addEventListener('change', () => { syncDelivery(); applyMode(); drawPickupNotice(); renderWindows(); refreshTotals(); drawMenuNotice(true); fitStation(); redrawPicker(); }); // the weekly promotion and the limited menu (config.specialDays) follow the chosen date
     winReady = true;
     // A phone can keep this page open for hours: re-check the calendar and the windows before sending and on coming back.
     function refreshDates(moveOn) {
@@ -1395,6 +1400,7 @@
       date.max = todayISO(C.maxAdvanceDays);
       const moved = !!(moveOn && date.value && date.value < date.min);
       if (moved) { date.value = firstOpenDay(); win.value = ''; }
+      syncDelivery(); applyMode();
       renderWindows();
       refreshTotals();
       if (moved) { drawMenuNotice(); fitStation(); redrawPicker(); } // the new date may be a limited-menu day: the picker and the cart notice follow it
@@ -1409,7 +1415,7 @@
     const renderStatic = () => {
       renderChips(modeBox, 'modalidad', C.fulfillmentOptions, 'radio', true);
       if (!modeBox.querySelector('input:checked')) modeBox.querySelector('input').checked = true;
-      if (C.deliveryPaused) pauseDelivery();
+      syncDelivery();
       renderChips(pay, 'pago', C.paymentOptions, 'radio', true);
       applyMode();
       renderWindows();

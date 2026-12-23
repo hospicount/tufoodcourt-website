@@ -255,6 +255,15 @@
     applyLang();
   };
 
+  // ---------- delivery or pickup only ----------
+  // The holiday weeks without delivery (config.noDelivery): is the date `iso` inside them? No `iso` = today. They drive the wording.
+  TFC.pickupWeeks = (iso) => {
+    const r = C.noDelivery, d = iso || todayPR();
+    return !!(r && r.from && d >= r.from && (!r.until || d <= r.until));
+  };
+  // Can't an order dated `iso` be a delivery? Those weeks, or the owner's switch (config.deliveryPaused).
+  TFC.noDelivery = (iso) => !!C.deliveryPaused || TFC.pickupWeeks(iso);
+
   // ---------- header / footer ----------
   const page = document.body.dataset.page || '';
   function navLink(href, key, es, current) {
@@ -270,7 +279,7 @@
         </a>
         <nav class="nav" id="site-nav" aria-label="Principal" data-i18n-aria="nav.main">
           ${navLink('/#menu', 'nav.menu', 'Menú', false)}
-          ${navLink('/delivery/', 'nav.delivery', 'Delivery / Recogido', page === 'delivery')}
+          ${TFC.pickupWeeks() ? navLink('/delivery/', 'nav.pickup', 'Recogido', page === 'delivery') : navLink('/delivery/', 'nav.delivery', 'Delivery / Recogido', page === 'delivery')}
           ${navLink('/catering/', 'nav.catering', 'Catering', page === 'catering')}
           ${navLink('/#visitanos', 'nav.visit', 'Visítanos', false)}
           <a class="btn btn-amber btn-sm nav-cta" href="/pedidos/" data-i18n="nav.order">Pedir / Catering</a>
@@ -315,7 +324,7 @@
         <div>
           <h3 data-i18n="footer.contact">Contacto</h3>
           <p data-cfg-contact></p>
-          <p><a href="/pedidos/" data-i18n="footer.order">Delivery y catering →</a></p>
+          <p><a href="/pedidos/" data-i18n="${TFC.pickupWeeks() ? 'footer.orderPickup' : 'footer.order'}">${TFC.pickupWeeks() ? 'Pedidos y catering →' : 'Delivery y catering →'}</a></p>
         </div>
       </div>
       <div class="wrap footer-bottom">
@@ -502,7 +511,24 @@
     if (items.length <= 1) return items.join('');
     return items.slice(0, -1).join(', ') + (lang === 'en' ? ' or ' : ' o ') + items[items.length - 1];
   }
+  // «lunes 11 de enero»: the first open day after config.noDelivery.until ('' when there is no end date).
+  const deliveryBack = () => {
+    const r = C.noDelivery;
+    if (!r || !r.until) return '';
+    const d = new Date(r.until + 'T12:00:00Z');
+    for (let i = 0; i < 14; i++) {
+      d.setUTCDate(d.getUTCDate() + 1);
+      const iso = d.toISOString().slice(0, 10);
+      if (!closedDate(iso) && hoursOn(iso)) return dayText(iso);
+    }
+    return '';
+  };
   function bindConfig() {
+    // Delivery or pickup-only wording: each sentence that offers delivery has a pickup twin next to it in the HTML.
+    const pickupWeeks = TFC.pickupWeeks();
+    document.querySelectorAll('[data-if-delivery]').forEach((el) => { el.hidden = pickupWeeks; });
+    document.querySelectorAll('[data-if-pickup]').forEach((el) => { el.hidden = !pickupWeeks; });
+    document.querySelectorAll('[data-delivery-back]').forEach((el) => { el.textContent = deliveryBack(); });
     // «Próximamente» badges show only for stations still in config.comingSoon; their catering options stay disabled.
     document.querySelectorAll('[data-soon]').forEach((el) => { el.hidden = !TFC.isSoon(el.dataset.soon); });
     document.querySelectorAll('[data-soon-station]').forEach((input) => {
@@ -649,7 +675,7 @@
     // hides a dish, only the list is swapped (no new frame: the button doesn't jump and the 50% burst doesn't replay).
     const dishes = promoDishes();
     const dishKey = dishes.map((d) => d.name + d.was).join();
-    const key = [lang, nx.iso, nx.days, p.percent, C.deliveryPaused].join('|');
+    const key = [lang, nx.iso, nx.days, p.percent, TFC.noDelivery()].join('|');
     if (el.dataset.key === key && !el.hidden) {
       if (el.dataset.dishes !== dishKey) {
         el.dataset.dishes = dishKey;
@@ -669,7 +695,7 @@
     const dateTxt = new Date(y, m - 1, d, 12).toLocaleDateString(en ? 'en-US' : 'es-PR', { day: 'numeric', month: 'long' });
     const until = TFC.time.fmt12(nx.until);
     const art = Math.floor(nx.until / 60) % 12 === 1 ? 'la' : 'las';
-    const how = C.deliveryPaused ? (en ? 'Pickup at the counter' : 'Recogido en el mostrador') : (en ? 'Pickup or delivery' : 'Recogido o delivery');
+    const how = TFC.noDelivery() ? (en ? 'Pickup at the counter' : 'Recogido en el mostrador') : (en ? 'Pickup or delivery' : 'Recogido o delivery');
     const kicker = nx.today ? (en ? `Today is ${day}!` : `¡Hoy es ${day}!`)
       : soon ? (en ? `Tomorrow is ${day}!` : `¡Mañana es ${day}!`)
       : (en ? `Every ${day}` : `Todos los ${dayPl}`);
@@ -742,7 +768,7 @@
     const menu = el.querySelector('[data-dp-menu]'); // «Ver el menú con los nuevos precios» opens the menu on the first lowered dish's station
     if (menu) menu.dataset.stationLink = dishes[0].station;
     const fine = el.querySelector('[data-dp-fine]');
-    if (fine) fine.textContent = `${C.deliveryPaused ? (en ? 'Pickup at the counter' : 'Recogido en el mostrador') : (en ? 'Pickup or delivery' : 'Recogido o delivery')}\u00a0· ${en ? 'Prices before IVU' : 'Precios sin IVU'}`;
+    if (fine) fine.textContent = `${TFC.noDelivery() ? (en ? 'Pickup at the counter' : 'Recogido en el mostrador') : (en ? 'Pickup or delivery' : 'Recogido o delivery')}\u00a0· ${en ? 'Prices before IVU' : 'Precios sin IVU'}`;
     el.hidden = false;
     return true;
   }
@@ -795,7 +821,7 @@
     if (list && list.dataset.key !== html) { list.dataset.key = html; list.innerHTML = html; }
     const fine = el.querySelector('[data-pz-fine]');
     const pzHours = TFC.time.stationHours('pizza', todayPR()); // «10:30 AM – 3:00 PM» first (config.stationHours)
-    if (fine) fine.textContent = `${pzHours ? pzHours.text + ' · ' : ''}${C.deliveryPaused ? (en ? 'Pickup at the counter' : 'Recogido en el mostrador') : (en ? 'Pickup or delivery' : 'Recogido o delivery')}\u00a0· ${en ? 'Prices before IVU' : 'Precios sin IVU'}`;
+    if (fine) fine.textContent = `${pzHours ? pzHours.text + ' · ' : ''}${TFC.noDelivery() ? (en ? 'Pickup at the counter' : 'Recogido en el mostrador') : (en ? 'Pickup or delivery' : 'Recogido o delivery')}\u00a0· ${en ? 'Prices before IVU' : 'Precios sin IVU'}`;
     el.hidden = false;
     return true;
   }
@@ -838,7 +864,7 @@
     const html = (opt ? opt.choices : []).map((c) => `<li>${esc(TFC.tr(c))}</li>`).join('');
     if (list && list.dataset.key !== html) { list.dataset.key = html; list.innerHTML = html; }
     const fine = el.querySelector('[data-nd-fine]');
-    if (fine) fine.textContent = `${C.deliveryPaused ? (en ? 'Pickup at the counter' : 'Recogido en el mostrador') : (en ? 'Pickup or delivery' : 'Recogido o delivery')}\u00a0· ${en ? 'Prices before IVU' : 'Precios sin IVU'}`;
+    if (fine) fine.textContent = `${TFC.noDelivery() ? (en ? 'Pickup at the counter' : 'Recogido en el mostrador') : (en ? 'Pickup or delivery' : 'Recogido o delivery')}\u00a0· ${en ? 'Prices before IVU' : 'Precios sin IVU'}`;
     el.hidden = false;
     return true;
   }

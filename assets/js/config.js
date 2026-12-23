@@ -127,7 +127,11 @@ window.TFC_CONFIG = {
                                   // (owner, 2026-12-03). The site's «Pedidos para el mismo día … hasta las 3:00 PM» follows (TFC.time.sameDayUntil)
   maxAdvanceDays: 14,             // how far ahead an order can be scheduled
   pickupEmployeesOnly: false,     // true = pickup also requires MMC employee details
-  deliveryPaused: true,           // Owner, 2026-12-23: no delivery during the holiday weeks, pickup only. true = «Delivery» can't be chosen on the order page (pickup keeps working); set false + publish to resume
+  deliveryPaused: false,          // true = «Delivery» can't be chosen on the order page (pickup keeps working); set false + publish to resume
+  // Owner, 2026-12-23: «today and next week, no delivery will be made, only pickup». For orders dated between these days (Puerto Rico, both
+  // included) the order page offers pickup only, and while today is inside them the site's wording says so. It ends by itself: delivery is
+  // back on Mon 2027-01-11, the first open day after `until`. null = off.
+  noDelivery: { from: '2026-12-23', until: '2027-01-10' },
   // Base prices come from assets/js/menu.js, overridden by the «Precios» tab of the owner's Google Sheet (see below;
   // before IVU). Owner rule (2026-10-28): add 3.8% to every base price, then round UP to the next .99
   // (e.g. $11.99 → $12.45 → $12.99). Set percent to 0 and rounding to 'none' to show the base prices exactly as listed.

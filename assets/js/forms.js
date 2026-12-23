@@ -1218,7 +1218,7 @@
       pauseBanner.className = 'notice';
       pauseBanner.setAttribute('role', 'status');
       pauseBanner.dataset.deliveryPaused = '';
-      pauseBanner.innerHTML = `<span class="notice-icon" aria-hidden="true">⏸️</span><div><strong>${L('El delivery está en pausa por ahora.', 'Delivery is paused for now.')}</strong> <span>${L('Tenemos mucha demanda en la cocina. Puedes pedir para recoger en el mostrador.', 'The kitchen is very busy. You can still order for pickup at the counter.')}${tel}</span></div>`;
+      pauseBanner.innerHTML = `<span class="notice-icon" aria-hidden="true">⏸️</span><div><strong>${L('En estas semanas de fiestas no hay delivery.', 'No delivery during these holiday weeks.')}</strong> <span>${L('Puedes pedir para recoger en el mostrador.', 'You can order for pickup at the counter.')}${tel}</span></div>`;
       if (!pauseBanner.isConnected) form.insertAdjacentElement('beforebegin', pauseBanner);
     }
 

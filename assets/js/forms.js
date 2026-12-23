@@ -1215,6 +1215,7 @@
     function syncDelivery() {
       const [dIn, pIn] = modeBox.querySelectorAll('input');
       if (!dIn || !pIn) return;
+      if (!orderISO() && !C.deliveryPaused) return; // a cleared date: keep the choice (the required date field blocks sending)
       const off = TFC.noDelivery(orderISO());
       dIn.disabled = off; dIn.required = !off; pIn.required = off;
       if (off && dIn.checked && !adding) { dIn.checked = false; pIn.checked = true; }
@@ -1414,7 +1415,8 @@
     const pay = form.querySelector('[data-payment]');
     const renderStatic = () => {
       renderChips(modeBox, 'modalidad', C.fulfillmentOptions, 'radio', true);
-      if (!modeBox.querySelector('input:checked')) modeBox.querySelector('input').checked = true;
+      // In the weeks without delivery start on pickup, even when the first open day is past them (a customer can still pick delivery then).
+      if (!modeBox.querySelector('input:checked')) modeBox.querySelectorAll('input')[TFC.pickupWeeks() ? 1 : 0].checked = true;
       syncDelivery();
       renderChips(pay, 'pago', C.paymentOptions, 'radio', true);
       applyMode();
